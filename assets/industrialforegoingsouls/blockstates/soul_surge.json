@@ -1,50 +1,439 @@
 {
-  "variants": {
-    "facing=down,waterlogged=false": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "x": 90
+  "multipart": [
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge",
+        "x": 90
+      },
+      "when": {
+        "enabled": "true",
+        "facing": "down"
+      }
     },
-    "facing=down,waterlogged=true": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "x": 90
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge",
+        "x": -90
+      },
+      "when": {
+        "enabled": "true",
+        "facing": "up"
+      }
     },
-    "facing=east,waterlogged=false": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "y": 90
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge"
+      },
+      "when": {
+        "enabled": "true",
+        "facing": "north"
+      }
     },
-    "facing=east,waterlogged=true": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "y": 90
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge",
+        "y": -180
+      },
+      "when": {
+        "enabled": "true",
+        "facing": "south"
+      }
     },
-    "facing=north,waterlogged=false": {
-      "model": "industrialforegoingsouls:block/soul_surge"
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge",
+        "y": -90
+      },
+      "when": {
+        "enabled": "true",
+        "facing": "west"
+      }
     },
-    "facing=north,waterlogged=true": {
-      "model": "industrialforegoingsouls:block/soul_surge"
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge",
+        "y": 90
+      },
+      "when": {
+        "enabled": "true",
+        "facing": "east"
+      }
     },
-    "facing=south,waterlogged=false": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "y": -180
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_off",
+        "x": 90
+      },
+      "when": {
+        "enabled": "false",
+        "facing": "down"
+      }
     },
-    "facing=south,waterlogged=true": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "y": -180
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_off",
+        "x": -90
+      },
+      "when": {
+        "enabled": "false",
+        "facing": "up"
+      }
     },
-    "facing=up,waterlogged=false": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "x": -90
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_off"
+      },
+      "when": {
+        "enabled": "false",
+        "facing": "north"
+      }
     },
-    "facing=up,waterlogged=true": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "x": -90
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_off",
+        "y": -180
+      },
+      "when": {
+        "enabled": "false",
+        "facing": "south"
+      }
     },
-    "facing=west,waterlogged=false": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "y": -90
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_off",
+        "y": -90
+      },
+      "when": {
+        "enabled": "false",
+        "facing": "west"
+      }
     },
-    "facing=west,waterlogged=true": {
-      "model": "industrialforegoingsouls:block/soul_surge",
-      "y": -90
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_off",
+        "y": 90
+      },
+      "when": {
+        "enabled": "false",
+        "facing": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_top_connection",
+        "x": 90
+      },
+      "when": {
+        "facing": "down",
+        "top": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_top_connection",
+        "x": -90
+      },
+      "when": {
+        "facing": "up",
+        "top": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_top_connection"
+      },
+      "when": {
+        "facing": "north",
+        "top": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_top_connection",
+        "y": -180
+      },
+      "when": {
+        "facing": "south",
+        "top": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_top_connection",
+        "y": -90
+      },
+      "when": {
+        "facing": "west",
+        "top": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_surge_top_connection",
+        "y": 90
+      },
+      "when": {
+        "facing": "east",
+        "top": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "y": 180,
+        "z": 90
+      },
+      "when": {
+        "facing": "down",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "y": 180,
+        "z": 90
+      },
+      "when": {
+        "facing": "up",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": -90,
+        "y": 90
+      },
+      "when": {
+        "facing": "north",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": -90,
+        "y": 90
+      },
+      "when": {
+        "facing": "south",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": -90,
+        "y": 90
+      },
+      "when": {
+        "facing": "west",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": -90,
+        "y": 90
+      },
+      "when": {
+        "facing": "east",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "z": 90
+      },
+      "when": {
+        "down": "true",
+        "facing": "down"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "z": 90
+      },
+      "when": {
+        "down": "true",
+        "facing": "up"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "down": "true",
+        "facing": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "down": "true",
+        "facing": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "down": "true",
+        "facing": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "down": "true",
+        "facing": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "y": 90,
+        "z": 90
+      },
+      "when": {
+        "east": "true",
+        "facing": "down"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "y": 90,
+        "z": 90
+      },
+      "when": {
+        "east": "true",
+        "facing": "up"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 0,
+        "y": 90
+      },
+      "when": {
+        "east": "true",
+        "facing": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 180,
+        "y": 90
+      },
+      "when": {
+        "east": "true",
+        "facing": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 0
+      },
+      "when": {
+        "east": "true",
+        "facing": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 180
+      },
+      "when": {
+        "east": "true",
+        "facing": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "y": -90,
+        "z": 90
+      },
+      "when": {
+        "facing": "down",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "y": -90,
+        "z": 90
+      },
+      "when": {
+        "facing": "up",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "y": -90,
+        "z": 90
+      },
+      "when": {
+        "facing": "north",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "y": 90,
+        "z": 90
+      },
+      "when": {
+        "facing": "south",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 180
+      },
+      "when": {
+        "facing": "west",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialforegoingsouls:block/soul_network_pipe_side_to_pipe",
+        "x": 0
+      },
+      "when": {
+        "facing": "east",
+        "west": "true"
+      }
     }
-  }
+  ]
 }

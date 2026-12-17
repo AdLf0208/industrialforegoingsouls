@@ -1,6 +1,6 @@
 id = "industrialforegoingsouls"
 name = "Industrial Foregoing: Souls"
-version = "0.2.6"
+version = "0.2.11"
 description = """A port of Industrial Foregoing: Souls for Horizon: the three blocks that are one soul
 economy. The Soul Laser Base seats an `industrialforegoing:blue_laser_lens` in its catalyst slot and,
 with a warden inside the box above it, hurts it for 4 every 20 ticks and stores 2 souls of the damage
@@ -43,5 +43,5 @@ industrialforegoing = { version = ">=0.2.7", reason = "The Soul Laser Base seats
 
 [native]
 game = "26.3"
-horizon = "0a875da91dbb0fdcb7ba8c42c11341aa229af51a"
+horizon = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

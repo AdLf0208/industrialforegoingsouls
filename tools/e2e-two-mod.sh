@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build one launcher game that carries BOTH this port and its parent, then hand its paths to
-# `tools/e2e.sh`. A one-mod game is what `ports/tools/launcher-game.sh build` makes, and this port
+# `tools/e2e.sh`. A one-mod game is what `ports/tools/gh-slice.sh prepare (hosted)` makes, and this port
 # cannot run in one: the Soul Laser Base's catalyst slot reads
 # `industrialforegoing:blue_laser_lens`, the parent mod's item, exactly as upstream's
 # `catalyst.getStackInSlot(0).getItem().equals(ModuleCore.LASER_LENS[11].get())` does. A game
@@ -129,9 +129,9 @@ build() {
     [ -x "$LAUNCHER_DIR/horizon-launcher" ] || die "no launcher at $LAUNCHER_DIR (run ports/tools/launcher-game.sh ensure)" 2
     local tag
     tag=$(nightly_tag)
-    [ -n "$tag" ] || die "the Nightly at $SDK_PIN is not installed (run ports/tools/launcher-game.sh build $MOD once)" 5
+    [ -n "$tag" ] || die "the Nightly at $SDK_PIN is not installed (run ports/tools/gh-slice.sh prepare (hosted) $MOD once)" 5
     [ -f "$VERSIONS/$tag/.local/horizon-client/$RES_VERSION/horizon-resources.json" ] \
-        || die "$tag is not prepared (run ports/tools/launcher-game.sh build $MOD once)" 7
+        || die "$tag is not prepared (run ports/tools/gh-slice.sh prepare (hosted) $MOD once)" 7
     local dir before built
     dir=$(bundle)
     before=$(tags_now)
@@ -166,7 +166,7 @@ case "${1:-build}" in
         build >&2 || exit $?
         eval "$(env_block)"
         export GAME CTL CONTROL_GAME RES HORIZON_RES E2E_TMP SOCK GSOCK
-        [ -x "$CONTROL_GAME" ] || say "no control export at $CONTROL_GAME: the control leg needs ports/tools/launcher-game.sh build $MOD once"
+        [ -x "$CONTROL_GAME" ] || say "no control export at $CONTROL_GAME: the control leg needs ports/tools/gh-slice.sh prepare (hosted) $MOD once"
         exec "$ROOT/tools/build-slot.sh" run --job "e2e-$MOD" --port "ports/$MOD" --step e2e -- \
             bash "$PORT/tools/e2e.sh"
         ;;

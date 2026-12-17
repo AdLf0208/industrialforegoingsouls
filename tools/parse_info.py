@@ -2,13 +2,16 @@
 """Parse a `/industrialforegoingsouls info` line into shell assignments.
 
     Soul Laser Base at [194, 102, 0]: souls 6/1350, progress 3/20, lens industrialforegoing:blue_laser_lens, augments efficiency 0.80, menu [6, 3, 20], warden 488.0, t=264
-    Soul Pipe at [195, 102, 0]: network 4/4, waterlogged false, t=264
+    Soul Pipe at [195, 102, 0]: network 4/4, waterlogged false, particles 0.10, spawned 12, t=264
     Soul Surge at [194, 102, -1]: network 3/8, wait 290/300, facing south, waterlogged false, powered false, t=264
 
 Prints `ok=1` and the fields the line carries (`SOULS=`, `PROGRESS=`,
 `PROGRESS_MAX=`, `LENS=`, `EFFICIENCY=`, `MENU_SOULS=`, `MENU_PROGRESS=`,
-`MENU_BAR=`, `WARDEN=`, `NETWORK=`, `NET_CAP=`, `WATERLOGGED=`, `WAIT=`,
-`WAIT_MAX=`, `FACING=`, `POWERED=`, `T=`), or `ok=0`. `MENU_*` are the
+`MENU_BAR=`, `WARDEN=`, `NETWORK=`, `NET_CAP=`, `WATERLOGGED=`, `PARTICLES=`,
+`SPAWNED=`, `WAIT=`, `WAIT_MAX=`, `FACING=`, `POWERED=`, `T=`), or `ok=0`.
+`PARTICLES` is the configured chance and `SPAWNED` the pipe particles the
+client's animate tick has handed to the engine so far (a harness readout).
+`MENU_*` are the
 block entity's menu data slots — the values the menu's screen draws — in
 order: the tank, the bar's progress and the bar's length. The e2e `eval`s
 this.
@@ -27,7 +30,8 @@ BASE = re.compile(
 )
 PIPE = re.compile(
     r"^Soul Pipe at \[.*?\]: network (?P<network>\d+)/(?P<net_cap>\d+), "
-    r"waterlogged (?P<waterlogged>true|false), t=(?P<t>\d+)$"
+    r"waterlogged (?P<waterlogged>true|false), particles (?P<particles>[\d.]+), "
+    r"spawned (?P<spawned>\d+), t=(?P<t>\d+)$"
 )
 SURGE = re.compile(
     r"^Soul Surge at \[.*?\]: network (?P<network>\d+)/(?P<net_cap>\d+), "

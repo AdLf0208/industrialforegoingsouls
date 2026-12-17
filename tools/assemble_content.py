@@ -11,8 +11,10 @@ textures, loot tables and recipes come out of the jar, re-spelled only where 26.
 * the unknown `neoforge:conditions` gate dropped (the item exists whenever this mod does);
 * the pipe's three-value connection enum (`none|block|pipe`) -> the engine's `chorus_plant` template
   with a boolean a side, because 26.3 builds a pipe's shape and joins itself (see notes.md);
-* the surge's `enabled`/connection properties are **not** declared: this pin cannot rewrite a block
-  state outside `set_block`, so the surge draws as its model and its redstone rule lives in the tick;
+* the surge's `enabled`/connection properties are declared, its multipart blockstate and its
+  connection models are carried, and its hand-built shapes become the declaration's
+  `shapes`/`collision_shapes` tables (slice 0.2.9; the tick writes the properties with
+  `ServerHost::set_block_property`, which keeps the block entity);
 * the one `laser_drill_ore` recipe (echo shard, deep dark) is carried as the jar writes it: its type
   is the parent package's, and its object-form `catalyst`/`output` are that type's own serializer's
   dialect, not a shaped recipe's ingredient.
@@ -40,14 +42,17 @@ MOD = "industrialforegoingsouls"
 
 BLOCKS = ["soul_laser_base", "soul_network_pipe", "soul_surge"]
 
-# The blocks one model file each. The pipe's side models come from the jar too; the surge keeps its
-# one model (its `off` and connection pieces belong to properties this port does not declare).
+# The blocks one model file each. The pipe's side models come from the jar too; the surge carries
+# its `off` and connection pieces now that its properties are declared (slice 0.2.9).
 BLOCK_MODELS = [
     "block/soul_laser_base",
     "block/soul_network_pipe_middle",
     "block/soul_network_pipe_side",
+    "block/soul_network_pipe_side_to_pipe",
     "block/soul_network_pipe_item",
     "block/soul_surge",
+    "block/soul_surge_off",
+    "block/soul_surge_top_connection",
 ]
 
 # `c:stones` in 26.3: the convention tag exists in no vanilla pack, so the port declares the 12
@@ -69,10 +74,33 @@ STONES = [
     "minecraft:netherrack",
 ]
 
+# `SoulSurgeBlock`'s hand-built `VoxelShape`s, in 1/16 block units (its NORTH, EAST, SOUTH, WEST,
+# UP and DOWN unions; each union's duplicate last box is dropped). The outline and the collision
+# shape are the same shape, as `getShape`/`getCollisionShape` return the same one.
+def _boxes(*boxes: tuple[int, int, int, int, int, int]) -> list[list[float]]:
+    return [[value / 16 for value in box] for box in boxes]
+
+
+SURGE_SHAPES = {
+    "north": _boxes((4, 4, 2, 12, 12, 11), (4, 4, 3, 12, 12, 10), (3, 3, 3, 13, 13, 5), (3, 3, 11, 13, 13, 16)),
+    "east": _boxes((5, 4, 4, 14, 12, 12), (6, 4, 4, 13, 12, 12), (11, 3, 3, 13, 13, 13), (0, 3, 3, 5, 13, 13)),
+    "south": _boxes((4, 4, 5, 12, 12, 14), (4, 4, 6, 12, 12, 13), (3, 3, 11, 13, 13, 13), (3, 3, 0, 13, 13, 5)),
+    "west": _boxes((2, 4, 4, 11, 12, 12), (3, 4, 4, 10, 12, 12), (3, 3, 3, 5, 13, 13), (11, 3, 3, 16, 13, 13)),
+    "up": _boxes((4, 5, 4, 12, 14, 12), (4, 6, 4, 12, 13, 12), (3, 11, 3, 13, 13, 13), (3, 0, 3, 13, 5, 13)),
+    "down": _boxes((4, 2, 4, 12, 11, 12), (4, 3, 4, 12, 10, 12), (3, 3, 3, 13, 5, 13), (3, 11, 3, 13, 16, 13)),
+}
+SURGE_SHAPE_TABLE = {
+    "properties": ["facing"],
+    "values": SURGE_SHAPES,
+    "default": SURGE_SHAPES["north"],
+}
+
 LANG = {
     "block.industrialforegoingsouls.soul_laser_base": "Soul Laser Base",
     "block.industrialforegoingsouls.soul_network_pipe": "Soul Pipe",
     "block.industrialforegoingsouls.soul_surge": "Soul Surge",
+    "industrialforegoingsouls.screen.augments": "Augments",
+    "industrialforegoingsouls.screen.catalyst": "Catalyst",
     "industrialforegoingsouls.soul_storage": "Soul Storage: ",
     "itemGroup.industrialforegoingsouls": "Industrial Foregoing: Souls",
 }
@@ -144,17 +172,34 @@ def build() -> dict[str, bytes]:
     put(
         f"data/{MOD}/horizon/block/soul_surge.json",
         {
-            "default_state": {"facing": "north"},
+            "default_state": {
+                "enabled": "true",
+                "facing": "north",
+                "top": "false",
+                "up": "false",
+                "down": "false",
+                "east": "false",
+                "west": "false",
+                "waterlogged": "false",
+            },
             "item": True,
             "properties": iron,
             "state_properties": {
+                "enabled": {"type": "boolean"},
                 "facing": {
                     "type": "enum",
                     "values": ["north", "south", "east", "west", "up", "down"],
                 },
+                "top": {"type": "boolean"},
+                "up": {"type": "boolean"},
+                "down": {"type": "boolean"},
+                "east": {"type": "boolean"},
+                "west": {"type": "boolean"},
                 # `SoulSurgeBlock` declares `WATERLOGGED` as well (FINDINGS.md).
                 "waterlogged": {"type": "boolean"},
             },
+            "shapes": SURGE_SHAPE_TABLE,
+            "collision_shapes": SURGE_SHAPE_TABLE,
             "template": "minecraft:iron_block",
         },
     )
@@ -207,30 +252,12 @@ def build() -> dict[str, bytes]:
             ]
         },
     )
-    # The surge's own six-way rotation, from the jar's `enabled=true` variants; the `off` and
-    # connection pieces belong to properties this port does not declare. Every state is named:
-    # the engine binds a variant key to the states it matches, so a `facing` key that left
-    # `waterlogged` out would claim only one of its two states and leave the other without a model.
-    turns = {
-        "down": {"x": 90},
-        "up": {"x": -90},
-        "north": {},
-        "south": {"y": -180},
-        "west": {"y": -90},
-        "east": {"y": 90},
-    }
+    # The surge's multipart blockstate is the jar's own now that its properties exist: the base
+    # model per facing and enabled state, the top connection and the four side arms (26.3 reads
+    # vanilla multipart).
     put(
         f"assets/{MOD}/blockstates/soul_surge.json",
-        {
-            "variants": {
-                f"facing={facing},waterlogged={waterlog}": {
-                    "model": f"{MOD}:block/soul_surge",
-                    **turn,
-                }
-                for facing, turn in turns.items()
-                for waterlog in ("false", "true")
-            }
-        },
+        json.loads(read(archive, "blockstates/soul_surge.json")),
     )
 
     for name in BLOCKS:

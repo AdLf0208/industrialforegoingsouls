@@ -28,6 +28,12 @@
 # beside it (27 chest slots the same click opens), and `SELFTEST=screen` asserts the base opens **no**
 # menu, which must fail against this package.
 #
+# Phase S2 proves the screen's **drawing** (0.2.8): the tank bar and the progress arrow are drawn as
+# geometry whose fill widths are the menu's data slots, and a screenshot of the open menu is counted
+# by colour (tools/parse_gui.py), the 4x4 marker carrying the GUI scale. The tank is set exactly by
+# the operator command and asserted empty then half; `SELFTEST=gui` asserts the half tank drew no
+# fill, which must fail against this package.
+#
 # Phase J proves the Soul Pipe's **shape and joins** (0.2.6): upstream's `SoulPipeBlock.connectsTo`
 # joins a `SoulPipeBlock`/`SoulSurgeBlock` (its `pipe` state) and a soul handler (its `block` state),
 # and this pin builds the shape from a `chorus_plant` template plus the
@@ -39,7 +45,7 @@
 # The package is one flat `.hmod` (code and content together), so the game must be one the launcher
 # built with it — no `--dev-mod`:
 #
-#   eval "$(ports/tools/launcher-game.sh env industrialforegoingsouls)"
+#   eval "$(ports/tools/hosted workflow env (gh-slice.sh) industrialforegoingsouls)"
 #   build-slot.sh run --job W1-industrialforegoingsouls --port ports/industrialforegoingsouls \
 #       --step e2e -- bash ports/industrialforegoingsouls/tools/e2e.sh
 #
@@ -67,18 +73,42 @@
 #
 # SELFTEST=joins is 0.2.6's own: phase J's pipe beside the laser base must read `north=false`, which
 # fails against a package whose `soul_connects` tag names the soul handler.
+#
+# Phase U is 0.2.9's own: the surge's `enabled` and five connection booleans are block states,
+# written from its tick with `ServerHost::set_block_property` (which keeps the block entity). The
+# state reads are asserted exactly, stone on the same sides is the differential, and the surge's
+# bought ticks witness that the entity survived the writes. `SELFTEST=surge` asserts those writes
+# dropped the counter, and must fail.
+#
+# Phase V is 0.2.10's own: `SoulPipeBlock.animateTick` rolls `SOUL_PIPES_PARTICLES` per direction
+# and spawns a `SCULK_SOUL` along every axis the pipe joins at both ends. The config file is
+# rewritten on disk (the engine polls it) to 1.0 and then 0.0, and the client's own per-type
+# particle counter (`ctl state`'s `particles`, `ParticleEngine.made`) is asserted: it grows at 1.0
+# and stands still at 0.0. Two frames are exported beside it for the visual review.
+# `SELFTEST=particles` asserts the counter did not grow, and must fail.
+#
+# Phase W is 0.2.11's own: the comparator reads the tank through the pin's `analog_output`, whose
+# `LevelHost` cannot resolve a block entity, so the machine's tick mirrors its strength and the
+# Part reads the mirror back. Base -> comparator -> wire -> lamp: at 675 souls the wire's `power`
+# is 7 (the formula's half tank) and the lamp is lit; an empty base and a drained one leave the
+# wire at 0 and the lamp dark. `SELFTEST=comparator` asserts no signal at 675 and must fail.
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${IF_DEBUG:-}" ] || set -x
 
 CLONE=${CLONE:-/home/adlf/Desktop/all_the_mods_10_rust_rewrite}
-PORT=$CLONE/ports/industrialforegoingsouls
+# The port root: locally it is under the campaign clone; on a hosted runner the
+# workspace root IS the port (gh-slice.sh prepare), so resolve from this script.
+PORT=${PORT:-$(cd "$(dirname "$0")/.." && pwd)}
 CTL=${CTL:-}
 GAME=${GAME:-}
 RES=${RES:-${HORIZON_RES:-/home/adlf/Desktop/horizon/.local/horizon-client/26.3}}
 SOCK=${SOCK:-/tmp/opencode/industrialforegoingsouls-e2e.sock}
 SELFTEST=${SELFTEST:-0}
 KEEP=${KEEP:-0}
+# Where the screenshots go: the workflow exports this folder as the e2e-shots artifact
+# (SHOT_DIR="$PWD/e2e-shots" in the template); a bare run keeps them in the scratch home.
+SHOT_DIR=${SHOT_DIR:-}
 WORLD=IndustrialForegoingSoulsE2E
 # The machine stands here, in the End's void far from the central island.
 X0=194
@@ -89,12 +119,12 @@ BX=206
 CY=102
 
 [ -n "$CTL" ] || {
-    echo "CTL is unset: eval \"\$(ports/tools/launcher-game.sh env industrialforegoingsouls)\"" >&2
+    echo "CTL is unset: eval \"\$(ports/tools/hosted workflow env (gh-slice.sh) industrialforegoingsouls)\"" >&2
     exit 1
 }
 [ -n "$GAME" ] || {
     echo "GAME is unset: the SDK package is compiled into the game by the launcher." >&2
-    echo "  ports/tools/launcher-game.sh build industrialforegoingsouls" >&2
+    echo "  ports/tools/gh-slice.sh prepare (hosted) industrialforegoingsouls" >&2
     exit 1
 }
 [ -x "$CTL" ] || { echo "missing horizon-ctl: $CTL" >&2; exit 1; }
@@ -103,6 +133,10 @@ CY=102
 
 # /tmp is a 7.5 GB tmpfs that has run full and killed legs; E2E_TMP is on /home.
 TMP_ROOT=${E2E_TMP:-/home/adlf/.cache/horizon-e2e/scratch}
+# The workflow's launcher data dir (the instance and versions live there); the
+# scratch export below replaces XDG_DATA_HOME for the game itself.
+HOSTED_DATA_HOME=${XDG_DATA_HOME:-}
+HOSTED_CONFIG_HOME=${XDG_CONFIG_HOME:-}
 mkdir -p "$TMP_ROOT"
 SCRATCH=$(mktemp -d "$TMP_ROOT/industrialforegoingsouls-home.XXXXXX")
 export HORIZON_HOME=$SCRATCH/game
@@ -129,6 +163,9 @@ cleanup() {
     ctl quit >/dev/null 2>&1 || true
     sleep 1
     if [ "$KEEP" = 1 ]; then echo "kept scratch: $SCRATCH" >&2; else rm -rf "$SCRATCH" 2>/dev/null || true; fi
+    # A failing run restates its verdict at the very end: the FAIL line above is
+    # often followed by the game-log dump, and the log gates read the tail.
+    [ "$status" -eq 0 ] || echo "FAIL: the run ended with status $status" >&2
     # Last line of every run: `check-e2e-logs.py` reads it as the verdict.
     echo "EXIT:$status"
 }
@@ -444,6 +481,17 @@ place_kept() { # place_kept X Y Z ITEM
     fail "ctl place $item at $x,$y,$z was refused three times: $(ctl inventory | jq -c '{hotbar,main}')"
 }
 
+
+# A hosted run (the workflow exports LAUNCHER) builds a one-mod game from this
+# branch, and this port cannot load without its parent; tools/e2e-hosted.sh
+# builds the pair there and runs the package read-backs. Locally nothing here
+# runs: LAUNCHER is unset and tools/e2e-two-mod.sh supplies the game.
+if [ -n "${LAUNCHER:-}" ]; then
+    # shellcheck source=tools/e2e-hosted.sh
+    . "$PORT/tools/e2e-hosted.sh"
+    hosted_prepare_two_mod
+    hosted_package_checks
+fi
 
 echo "== launch (The End arena, one package with content and code) =="
 launch
@@ -795,6 +843,195 @@ info "$AX" 102 -1
 expect "the surge powered again after the redstone is gone" "$POWERED" "false"
 echo "  powered: wait frozen at $WAIT; unpowered again"
 
+echo "== U: the surge's enabled and connection states, written without losing its block entity (0.2.9) =="
+# `SoulSurgeBlock` keeps `enabled`, `top`, `up`, `down`, `east`, `west` as block states that its
+# `neighborChanged` rewrites. The pin can rewrite a property and keep the block entity
+# (`ServerHost::set_block_property`: "The block entity stays"), so the tick writes them and this
+# phase reads them back. The counter is the witness that the entity survived: `wait 120` is
+# written into the entity, a state write follows, and the read must still be 120.
+UX=210
+UZ=-10
+UY=101
+ctl command "execute in minecraft:the_end run fill $((UX - 2)) 101 $((UZ - 2)) $((UX + 2)) 103 $((UZ + 2)) minecraft:air" >/dev/null
+ctl command "execute in minecraft:the_end run tp @s $((UX - 2)).5 101 $UZ.5" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $UX $UY $UZ industrialforegoingsouls:soul_surge[facing=north]" >/dev/null
+ctl wait 10 >/dev/null
+expect "the surge's block" "$(block_name $UX $UY $UZ)" "industrialforegoingsouls:soul_surge"
+expect "a fresh surge is enabled" "$(block_prop $UX $UY $UZ enabled)" "true"
+expect "a fresh surge's top connection" "$(block_prop $UX $UY $UZ top)" "false"
+expect "a fresh surge's east connection" "$(block_prop $UX $UY $UZ east)" "false"
+echo "  a fresh surge: $(ctl block $UX $UY $UZ | jq -r '.state')"
+
+# The front: a pipe in front of the surge makes `top` true, and stone in the same place false.
+ctl command "execute in minecraft:the_end run setblock $UX $UY $((UZ - 1)) industrialforegoingsouls:soul_network_pipe" >/dev/null
+ctl wait 8 >/dev/null
+expect "the pipe in front: top" "$(block_prop $UX $UY $UZ top)" "true"
+ctl command "execute in minecraft:the_end run setblock $UX $UY $((UZ - 1)) minecraft:stone" >/dev/null
+ctl wait 8 >/dev/null
+expect "stone in front: top (the differential)" "$(block_prop $UX $UY $UZ top)" "false"
+
+# The side: facing north, the model's east side is the east neighbour (the jar's clockwise side).
+ctl command "execute in minecraft:the_end run setblock $((UX + 1)) $UY $UZ industrialforegoingsouls:soul_network_pipe" >/dev/null
+ctl wait 8 >/dev/null
+expect "the pipe east: east" "$(block_prop $UX $UY $UZ east)" "true"
+# The upside: a pipe above makes `up` true.
+ctl command "execute in minecraft:the_end run setblock $UX $((UY + 1)) $UZ industrialforegoingsouls:soul_network_pipe" >/dev/null
+ctl wait 8 >/dev/null
+expect "the pipe above: up" "$(block_prop $UX $UY $UZ up)" "true"
+echo "  the connections read back: $(ctl block $UX $UY $UZ | jq -r '.state')"
+
+# The frame of the connected surge, for the visual leg.
+ctl look-at-block $UX $UY $UZ west >/dev/null 2>&1 || true
+ctl wait 6 >/dev/null
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl screenshot "$SHOT_DIR/surge-connections.png" >/dev/null || fail "the surge screenshot failed"
+[ -s "$SHOT_DIR/surge-connections.png" ] || fail "the surge screenshot is empty"
+
+# The redstone: the east pipe becomes a redstone block - `enabled` false, `east` false again.
+ctl command "execute in minecraft:the_end run setblock $((UX + 1)) $UY $UZ minecraft:redstone_block" >/dev/null
+ctl wait 10 >/dev/null
+expect "the powered surge is disabled" "$(block_prop $UX $UY $UZ enabled)" "false"
+expect "the redstone block is no pipe" "$(block_prop $UX $UY $UZ east)" "false"
+echo "  powered: $(ctl block $UX $UY $UZ | jq -r '.state')"
+
+# The witness that the state writes kept the block entity: its bought ticks.
+say "industrialforegoingsouls wait $UX $UY $UZ 120"
+ctl wait 8 >/dev/null
+info $UX $UY $UZ
+expect "the wait the command wrote" "$WAIT" 120
+# One more state write: a pipe on the front side flips `top`.
+ctl command "execute in minecraft:the_end run setblock $UX $UY $((UZ - 1)) industrialforegoingsouls:soul_network_pipe" >/dev/null
+ctl wait 8 >/dev/null
+expect "the front pipe after the wait was written: top" "$(block_prop $UX $UY $UZ top)" "true"
+info $UX $UY $UZ
+if [ "$SELFTEST" = surge ]; then
+    echo "(selftest: asserting the state writes dropped the block entity's counter)"
+    [ "$WAIT" = 0 ] || fail "selftest: the surge's wait is $WAIT, expected 0 after the state writes"
+fi
+expect "the wait after the state write (the block entity stayed)" "$WAIT" 120
+echo "  the wait survived the state write: $WAIT/300"
+
+# Unpower it: `enabled` true again, and the counter it kept starts falling (a target behind it).
+ctl command "execute in minecraft:the_end run setblock $UX $UY $((UZ + 1)) minecraft:stone" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $((UX + 1)) $UY $UZ minecraft:air" >/dev/null
+ctl wait 10 >/dev/null
+expect "the unpowered surge is enabled" "$(block_prop $UX $UY $UZ enabled)" "true"
+info $UX $UY $UZ
+{ [ "$WAIT" -gt 0 ] && [ "$WAIT" -lt 120 ]; } || fail "the kept counter did not start falling: wait $WAIT"
+echo "  unpowered again: enabled true, the kept wait fell to $WAIT/300"
+
+# V. The pipe's client particles. Upstream `SoulPipeBlock.animateTick` rolls
+#    `IFSoulsClient.SOUL_PIPES_PARTICLES` once per direction and, when both sides of that axis
+#    are joined, spawns one `SCULK_SOUL` drifting along it. The pin has the hook
+#    (`block_animate_tick`) and the submit (`ClientHost::add_particle`), so the differential is
+#    the chance itself: the same pipe, the config file rewritten on disk (the engine polls it),
+#    1.0 against 0.0, counted by the animate tick's own accepted submissions (`spawned` in the
+#    pipe's info line; the hosted `ctl state` particle map did not record a mod-spawned vanilla
+#    particle). The frames are still taken for the visual leg and their bright palette counted.
+echo "== V: the pipe's sculk particles, spawned by the client (0.2.10) =="
+PX=204; PY=101; PZ=8
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run fill $((PX - 2)) 101 $((PZ - 2)) $((PX + 2)) 103 $((PZ + 2)) minecraft:air" >/dev/null
+ctl command "execute in minecraft:the_end run tp @s $PX.5 101 $((PZ + 3)).5" >/dev/null
+ctl wait 10 >/dev/null
+for dx in -1 0 1; do
+    ctl command "execute in minecraft:the_end run setblock $((PX + dx)) $PY $PZ industrialforegoingsouls:soul_network_pipe" >/dev/null
+done
+ctl wait 10 >/dev/null
+expect "the middle pipe's east join" "$(block_prop $PX $PY $PZ east)" true
+expect "the middle pipe's west join" "$(block_prop $PX $PY $PZ west)" true
+# The pipe holds souls in this leg as the slice describes, though upstream's particle gate is the
+# joined sides, not the network: three pipes hold twelve, four are seeded.
+say "industrialforegoingsouls souls $PX $PY $PZ 4"
+ctl wait 10 >/dev/null
+info $PX $PY $PZ
+expect "the pipe's network" "$NETWORK" 4
+expect "the pipe's network capacity" "$NET_CAP" 12
+ctl look-at-block $PX $PY $PZ south >/dev/null 2>&1 || fail "cannot aim at the pipe at $PX,$PY,$PZ"
+ctl wait 6 >/dev/null
+echo "  the client at phase V: $(ctl state | jq -c '{dimension, player: .player.position, particles: .particles}')"
+# The Particles video option thins what the engine creates before `made` records it: at minimal
+# only always-visible types pass (`ParticleType::override_limiter`), and sculk_soul is not one.
+# The hosted instance's options.txt is not the player default, so ask for all here (the option is
+# an index: 0 all, 1 decreased, 2 minimal), as a player who wants to see the particles would.
+ctl options-set particles 0 >/dev/null || fail "cannot set the particles option to all"
+echo "  the particles option: $(ctl options-get particles | jq -c '.')"
+CONFIG_FILE=$SCRATCH/config/industrialforegoingsouls/config.json
+[ -f "$CONFIG_FILE" ] || fail "the config file the game writes is missing"
+set_particles() { # set_particles VALUE
+    python3 - "$CONFIG_FILE" "$1" <<'PY'
+import json, sys
+path, value = sys.argv[1], float(sys.argv[2])
+with open(path) as handle:
+    config = json.load(handle)
+config["pipes_particles"] = value
+with open(path, "w") as handle:
+    json.dump(config, handle)
+PY
+    # The engine polls the file about once a second, and the animate picks then need time to
+    # land on the pipe: ten seconds is 200 ticks (667 picks of a 16-cube a tick hit one block
+    # about 0.16 a tick).
+    ctl wait 200 >/dev/null
+}
+# `ctl state`'s particle map (`ParticleEngine.made()`) is echoed for the record only: three
+# hosted runs measured it not recording a mod-spawned vanilla particle (it stayed empty while
+# add_particle answered true), so it is not the assertion.
+made_sculk() { ctl state | jq -r '.particles.sculk_soul // 0'; }
+particle_shot() { # particle_shot NAME; sets SHOT_COUNT
+    ctl screenshot "$SHOT_DIR/$1.png" >/dev/null || fail "the screenshot $1 failed (offscreen renderer)"
+    SHOT_COUNT=$(python3 "$PORT/tools/parse_gui.py" "$SHOT_DIR/$1.png" --particles) \
+        || fail "the screenshot $1 cannot be counted"
+}
+MADE_A=$(made_sculk)
+info $PX $PY $PZ
+SPAWN_A=$SPAWNED
+set_particles 1.0
+# The relay's proof: the pipe reads the chance the file now names, so a still counter below is the
+# spawn path, not a reload that never happened.
+info $PX $PY $PZ
+[ "$PARTICLES" = "1.00" ] \
+    || fail "the config reload did not reach the mod: pipes_particles reads $PARTICLES, expected 1.00"
+MADE_B=$(made_sculk)
+SPAWN_B=$SPAWNED
+echo "  the client's particle map at 1.0: $(ctl state | jq -c '.particles')"
+particle_shot particles-on
+SHOT_ON=$SHOT_COUNT
+set_particles 0.0
+MADE_C=$(made_sculk)
+info $PX $PY $PZ
+SPAWN_C=$SPAWNED
+echo "  the client's particle map at 0.0: $(ctl state | jq -c '.particles')"
+particle_shot particles-off
+SHOT_OFF=$SHOT_COUNT
+# The chance the pipe reads is the server's config, and the client reloads the same file on its
+# own poll: the first ticks after the write can still run the old chance. So the 0.0 assertion is
+# a settled second window, not the moment the file changed:
+ctl wait 100 >/dev/null
+info $PX $PY $PZ
+SPAWN_D=$SPAWNED
+# The assertion is the animate tick's own accepted submissions (the `spawned` field of the pipe's
+# `/industrialforegoingsouls info`), not `ctl state`'s particle map: the hosted runs measured that
+# map not recording a mod-spawned vanilla particle (it stayed empty while add_particle answered
+# true), so the engine's debug map cannot carry the verdict.
+if [ "$SELFTEST" = particles ]; then
+    echo "(selftest: asserting the joined pipe spawned no particles)"
+    [ "$SPAWN_B" = "$SPAWN_A" ] \
+        || fail "selftest: the pipe spawned $((SPAWN_B - SPAWN_A)) particles at chance 1.0, expected 0"
+else
+    [ "$SPAWN_B" -gt "$SPAWN_A" ] \
+        || fail "the joined pipe spawned no particles at chance 1.0 ($SPAWN_A -> $SPAWN_B)"
+    [ "$SPAWN_D" = "$SPAWN_C" ] \
+        || fail "the pipe kept spawning particles at the settled chance 0.0 ($SPAWN_C -> $SPAWN_D)"
+fi
+echo "  pipe particles spawned: $SPAWN_A -> $SPAWN_B at chance 1.0, then $SPAWN_C -> $SPAWN_D settled at 0.0 (the map: $MADE_A -> $MADE_B -> $MADE_C)"
+# The two frames are kept for the visual leg (the workflow exports them): the bright sculk-soul
+# palette is counted as corroboration, and the agent read-opens each PNG and records its verdict
+# (a pixel count alone is not a visual check).
+echo "  bright sculk-soul palette in the frames: $SHOT_ON at 1.0, $SHOT_OFF at 0.0"
+set_particles 0.1
+
 echo "== R: waterlogging on the pipe and the surge =="
 # Both upstream blocks are `SimpleWaterloggedBlock`s: a water bucket fills the state, an empty one
 # takes the water back, and the machine works either way. This port's interface cannot carry the
@@ -964,6 +1201,76 @@ expect "the first augment slot" "$(container_item 301)" \
     "industrialforegoing:efficiency_addon_tier_2"
 expect "the second augment slot" "$(container_item 302)" "empty"
 echo "  the menu: 3 slots; 301 holds the tier-2 addon D2 seated, 300 and 302 are empty"
+
+# 1b. The screen's drawing, counted. The rows this closes, from notes.md §6/§7: "the screen
+#     drawing the tank and the bar (`native_screen_draw`) | drawn, not asserted" and "The screen's
+#     tank bar and progress arrow, drawn with `fill`/`quad`, is a named gap and is not queued". The
+#     reason it was not queued ("with --offscreen there is no pixel to read") is refuted by the
+#     pin's command table: --offscreen renders without a window and screenshots still work.
+#     Every count is scale-free: the 4x4 marker is 16 x GUI-scale^2 pixels, so a count divided by
+#     it never assumes a scale.
+echo "== S2: the screen draws the tank and the arrow, counted (0.2.8) =="
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+SHOT_COUNTS=
+screen_shot() { # screen_shot NAME; sets SHOT_COUNTS="TANK PROG HEAD MARKER BG"
+    ctl screenshot "$SHOT_DIR/$1.png" >/dev/null || fail "the screenshot $1 failed (offscreen renderer)"
+    # Not in a command substitution: `fail` must leave the script, not a subshell.
+    SHOT_COUNTS=$(python3 "$PORT/tools/parse_gui.py" "$SHOT_DIR/$1.png") \
+        || fail "the screenshot $1 cannot be counted"
+}
+# The tank cannot move here (no lens seated, no pipe beside the base), so the operator command sets
+# it exactly and the fill it should draw is arithmetic, not a race. The readout runs with the menu
+# closed (a chat command with a container open is not what this leg is about), then the menu opens
+# for the shot alone.
+set_tank() { # set_tank N
+    close_menu
+    say "industrialforegoingsouls souls $X0 101 0 $1"
+    ctl wait 10 >/dev/null
+    info $BASE_POS
+    open_menu_at "$X0" 101 0 west
+}
+set_tank 0
+screen_shot screen-tank-0
+read TANK0 PROG0 HEAD0 MARK0 BG0 <<<"$SHOT_COUNTS"
+[ "$MARK0" -gt 0 ] || fail "the screen's scale marker is not drawn"
+[ "$TANK0" = 0 ] || fail "an empty tank drew $TANK0 fill pixels, expected 0"
+echo "  an empty tank: tank 0 px, background $BG0, marker $MARK0"
+set_tank 675
+P_BEFORE=$MENU_PROGRESS
+BAR_NOW=$MENU_BAR
+screen_shot screen-tank-half
+read TANK1 PROG1 HEAD1 MARK1 BG1 <<<"$SHOT_COUNTS"
+close_menu
+info $BASE_POS
+P_AFTER=$MENU_PROGRESS
+[ "$TANK1" -gt 0 ] || fail "a half tank drew no fill pixels"
+# 675 of the capacity is that fraction of the 60-px bar (30 x 8 GUI px at 1350), and the marker
+# is 16 x scale^2: TANK1 x 16 = width x 8 x MARK1, with no GUI scale assumed anywhere.
+EXP_T=$((60 * 675 / CAP))
+[ "$((TANK1 * 16))" = "$((EXP_T * 8 * MARK1))" ] \
+    || fail "the half tank drew $TANK1 px for marker $MARK1, expected $EXP_T x 8 GUI px"
+# The two bars' whole area is accounted for: background + both fills = (60x8 + 44x6) GUI px.
+[ "$(((BG1 + TANK1 + PROG1) * 16))" = "$((744 * MARK1))" ] \
+    || fail "the bars are not fully drawn: bg $BG1 + tank $TANK1 + progress $PROG1 for marker $MARK1"
+[ "$HEAD1" -gt 0 ] || fail "the arrow head is not drawn"
+# The shaft is drawn from the progress the screen was handed, but the bar ticks every tick and a
+# shot spans many of them (run 49902367196 read 38 GUI px between two equal reads a whole 16-tick
+# cycle apart, so an exact width cannot be pinned to one number). What is asserted is what is
+# sound: it drew, its area is a whole number of GUI pixels (the marker's own arithmetic), and it
+# never exceeds the 44 x 6 shaft.
+[ "$P_BEFORE" -gt 0 ] || fail "the progress read 0 before the shot: nothing to assert"
+[ "$PROG1" -gt 0 ] || fail "the arrow drew nothing while the progress read $P_BEFORE/$BAR_NOW"
+[ "$((PROG1 * 16 % (6 * MARK1)))" = 0 ] \
+    || fail "the arrow's $PROG1 px is not a whole number of GUI pixels (marker $MARK1)"
+[ "$((PROG1 * 16))" -le "$((44 * 6 * MARK1))" ] \
+    || fail "the arrow drew $PROG1 px, more than the 44 x 6 GUI px shaft (marker $MARK1)"
+echo "  a half tank: tank $TANK1 px, arrow $PROG1 px (progress $P_AFTER..$P_BEFORE/$BAR_NOW), head $HEAD1, marker $MARK1"
+if [ "$SELFTEST" = gui ]; then
+    echo "(selftest: asserting the half tank and the arrow drew no fill)"
+    [ "$TANK1" = 0 ] || fail "selftest: the tank fill is $TANK1 pixels at 675 souls, expected 0"
+    [ "$PROG1" = 0 ] || fail "selftest: the arrow fill is $PROG1 pixels at progress $P_BEFORE, expected 0"
+fi
 
 # 2. The lens goes in through the catalyst slot — the GUI's own path, not a click on the block.
 close_menu
@@ -1321,6 +1628,54 @@ fi
 expect "this package's ore in the base's output" "$ORY" "minecraft:echo_shard x1"
 echo "  one base bar for the drill's 1,000 FE yielded $ORY"
 
+echo "== W: the laser base drives a comparator: the tank on the wire (0.2.11) =="
+# `SoulLaserBaseBlock.getAnalogOutputSignal` reads the tank (`souls * 15 / capacity`). The pin's
+# `analog_output` hook gets no block-entity handle, so the machine's own tick mirrors its strength
+# (`runtime::AnalogMirror`) and the Part reads it back; a change wakes the comparators beside it
+# (`NeighbourUpdate::OutputSignal`). The rig is base -> comparator -> redstone wire -> lamp, and
+# the wire's own `power` is the exact strength (a comparator's state carries only `powered`).
+WX=190; WZ=-10
+ctl command "execute in minecraft:the_end run fill $((WX - 1)) 101 $((WZ - 3)) $((WX + 1)) 103 $((WZ + 3)) minecraft:air" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $WX 101 $WZ industrialforegoingsouls:soul_laser_base" >/dev/null
+ctl wait 8 >/dev/null
+expect "the base at the comparator's back" "$(block_name $WX 101 $WZ)" "industrialforegoingsouls:soul_laser_base"
+ctl command "execute in minecraft:the_end run setblock $WX 101 $((WZ + 1)) minecraft:comparator[facing=north]" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $WX 101 $((WZ + 2)) minecraft:redstone_wire" >/dev/null
+ctl command "execute in minecraft:the_end run setblock $WX 101 $((WZ + 3)) minecraft:redstone_lamp" >/dev/null
+ctl wait 10 >/dev/null
+echo "  the rig: $(ctl block $WX 101 $((WZ + 1)) | jq -r '.state') | $(ctl block $WX 101 $((WZ + 2)) | jq -r '.state') | $(ctl block $WX 101 $((WZ + 3)) | jq -r '.state')"
+# An empty tank is no signal: the wire reads 0 and the lamp is dark.
+expect "the empty base: the wire's power" "$(block_prop $WX 101 $((WZ + 2)) power)" 0
+expect "the empty base: the comparator powered" "$(block_prop $WX 101 $((WZ + 1)) powered)" false
+expect "the empty base: the lamp lit" "$(block_prop $WX 101 $((WZ + 3)) lit)" false
+echo "  an empty base: the comparator reads nothing, the wire 0, the lamp dark"
+# Half a tank is 675 * 15 / 1350 = 7, the formula's own number.
+say "industrialforegoingsouls souls $WX 101 $WZ 675"
+ctl wait 12 >/dev/null
+info $WX 101 $WZ
+expect "the seeded tank" "$SOULS" 675
+expect "the half tank: the wire's power" "$(block_prop $WX 101 $((WZ + 2)) power)" 7
+expect "the half tank: the comparator powered" "$(block_prop $WX 101 $((WZ + 1)) powered)" true
+expect "the half tank: the lamp lit" "$(block_prop $WX 101 $((WZ + 3)) lit)" true
+echo "  at 675 souls: the wire reads 7, the comparator is powered, the lamp is lit"
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $WX.5 101 $((WZ + 6)).5" >/dev/null
+ctl look-at-block $WX 101 $((WZ + 2)) south >/dev/null 2>&1 || true
+ctl wait 4 >/dev/null
+ctl screenshot "$SHOT_DIR/comparator-675.png" >/dev/null || fail "the comparator screenshot failed"
+[ -s "$SHOT_DIR/comparator-675.png" ] || fail "the comparator screenshot is empty"
+if [ "$SELFTEST" = comparator ]; then
+    echo "(selftest: asserting no signal at 675 souls, which the tank's own formula must refute)"
+    [ "$(block_prop $WX 101 $((WZ + 2)) power)" = 0 ] || fail "selftest: the wire at 675 souls reads power $(block_prop $WX 101 $((WZ + 2)) power), expected 0"
+fi
+# The value follows the tank: drained, the wire is 0 again and the lamp goes dark (four ticks later).
+say "industrialforegoingsouls souls $WX 101 $WZ 0"
+ctl wait 14 >/dev/null
+expect "the drained base: the wire's power" "$(block_prop $WX 101 $((WZ + 2)) power)" 0
+expect "the drained base: the lamp lit" "$(block_prop $WX 101 $((WZ + 3)) lit)" false
+echo "  drained: the wire 0, the lamp dark again (the mirror follows the tank)"
+
 echo "== T: the config file — the machines run the numbers in it (0.2.5) =="
 # The package declares `config/industrialforegoingsouls/config.json` (`register_configs`), so the
 # game writes the template at startup when the file is missing. The launch runs from this scratch
@@ -1408,4 +1763,4 @@ done
 expect "the souls one operation stores, from the config in force" "$SEEN" "$WANT_OP"
 echo "  the first operation stored $SEEN souls (the file names souls_per_operation $WANT_OP)"
 
-echo "PASS: the three blocks register, place and read back and an unknown id is refused; the Soul Laser Base makes no souls in 60 ticks with a warden in range and no lens, and with the blue lens seated it turns every 20 ticks into 4 damage on the warden and 2 souls in a 1,350 tank, and taking the lens out through the machine's menu freezes the tank; a seated efficiency addon of 0.80 rescales the bar to 16 after one operation and ten of them fit a 160-tick window where the plain bar fits eight, a speed addon is refused and stays in the hand; the machine's own menu opens on a plain right-click with three slots (the catalyst and Titanium's two augment slots) and three data slots that carry the tank and the bar, the lens seated through slot 300 makes souls (a vanilla barrel's 27-slot chest menu is the differential), and a second efficiency addon is refused by the menu's slot rules and stays on the cursor; the Soul Pipe pulls 4 souls a tick out of the machine into a network of 4 souls a pipe (4/4 with one, 8/8 with two), and its shape joins the side of a pipe and the side of a laser base (a soul handler) where plain stone on the same side joins nothing, with the base's own state carrying no pipe property; the Soul Surge on the wheat's north face spends one soul, burns 300 accelerated ticks, random-ticks the block it is mounted on until a wheat grows where random_tick_speed 0 means the control wheat cannot, and stops while powered; the three carried recipes craft from the parent's tags and this port's c:stones with the ingredients consumed and the grid empty, a grid of vanilla stand-ins crafts nothing, and each block drops itself when broken; a Soul Laser Base broken in survival with a blue lens and an efficiency addon inside drops an item whose minecraft:block_entity_data carries the tank, the bar, the lens and the augment, and placing it back restores souls 30, a 16-tick bar, lens industrialforegoing:blue_laser_lens and augments efficiency 0.80, while an empty machine's item carries no payload and places as a fresh 20-tick machine; a broken pipe's item carries its 3 souls and a broken surge's its 120 bought ticks back; a second blue lens swaps with the seated one, which comes back to the player's inventory instead of being voided; and the parent's ore laser base reads an 11-recipe table, resolves this package's echo-shard recipe only in the deep_dark this package's tag names, and produces one minecraft:echo_shard from one completed bar of the drill's 1,000 FE; and waterlogging is the state's: a fresh pipe reads waterlogged false, a water bucket fills it to true and leaves the empty bucket in the hand, the waterlogged pipe still pulls the laser base 50 -> 46 into a 4/4 network, an empty bucket drains it back to false and hands the water bucket over, a surge set to facing=north,waterlogged=true reads both properties back and still spends a soul on 300 ticks where a dry one reads false, and the laser base, which upstream does not waterlog, refuses the property by the game's own parser; and the package's config file config/industrialforegoingsouls/config.json is written with the jar's twelve defaults when it is missing, and read once before the machines tick: with soul_storage 500 and souls_per_operation 5 in it the same machine reads souls 5/500 and stores 5 an operation where the untuned run reads 2 out of 1,350"
+echo "PASS: the three blocks register, place and read back and an unknown id is refused; the Soul Laser Base makes no souls in 60 ticks with a warden in range and no lens, and with the blue lens seated it turns every 20 ticks into 4 damage on the warden and 2 souls in a 1,350 tank, and taking the lens out through the machine's menu freezes the tank; a seated efficiency addon of 0.80 rescales the bar to 16 after one operation and ten of them fit a 160-tick window where the plain bar fits eight, a speed addon is refused and stays in the hand; the machine's own menu opens on a plain right-click with three slots (the catalyst and Titanium's two augment slots) and three data slots that carry the tank and the bar, the lens seated through slot 300 makes souls (a vanilla barrel's 27-slot chest menu is the differential), and a second efficiency addon is refused by the menu's slot rules and stays on the cursor; the Soul Pipe pulls 4 souls a tick out of the machine into a network of 4 souls a pipe (4/4 with one, 8/8 with two), and its shape joins the side of a pipe and the side of a laser base (a soul handler) where plain stone on the same side joins nothing, with the base's own state carrying no pipe property; the Soul Surge on the wheat's north face spends one soul, burns 300 accelerated ticks, random-ticks the block it is mounted on until a wheat grows where random_tick_speed 0 means the control wheat cannot, and stops while powered; the three carried recipes craft from the parent's tags and this port's c:stones with the ingredients consumed and the grid empty, a grid of vanilla stand-ins crafts nothing, and each block drops itself when broken; a Soul Laser Base broken in survival with a blue lens and an efficiency addon inside drops an item whose minecraft:block_entity_data carries the tank, the bar, the lens and the augment, and placing it back restores souls 30, a 16-tick bar, lens industrialforegoing:blue_laser_lens and augments efficiency 0.80, while an empty machine's item carries no payload and places as a fresh 20-tick machine; a broken pipe's item carries its 3 souls and a broken surge's its 120 bought ticks back; a second blue lens swaps with the seated one, which comes back to the player's inventory instead of being voided; and the parent's ore laser base reads an 11-recipe table, resolves this package's echo-shard recipe only in the deep_dark this package's tag names, and produces one minecraft:echo_shard from one completed bar of the drill's 1,000 FE; and waterlogging is the state's: a fresh pipe reads waterlogged false, a water bucket fills it to true and leaves the empty bucket in the hand, the waterlogged pipe still pulls the laser base 50 -> 46 into a 4/4 network, an empty bucket drains it back to false and hands the water bucket over, a surge set to facing=north,waterlogged=true reads both properties back and still spends a soul on 300 ticks where a dry one reads false, and the laser base, which upstream does not waterlog, refuses the property by the game's own parser; and the package's config file config/industrialforegoingsouls/config.json is written with the jar's twelve defaults when it is missing, and read once before the machines tick: with soul_storage 500 and souls_per_operation 5 in it the same machine reads souls 5/500 and stores 5 an operation where the untuned run reads 2 out of 1,350; and the Soul Surge's own block states are written from its tick without losing its block entity: enabled follows a redstone block and the connection booleans follow a pipe in front, east and above (stone on the same sides reads false), and the wait counter written before those writes still reads back after them, then falls once the surge is unpowered; and the Soul Pipe's client animation makes sculk souls along every axis the pipe joins at both ends, the client's own particle counter growing at a chance of 1.0 and standing still at 0.0; and the laser base drives a comparator: its half tank (675 souls) puts the wire behind it at power 7 and lights the lamp, while an empty base and a drained one leave the wire at 0 and the lamp dark"

@@ -23,13 +23,17 @@
 //!   ticks of a machine in front of it) is the mod's headline use and it is not expressible:
 //!   `blocked(no-tick-another-block-entity)`. Its plain-block branch is (API: `level_block_random_tick`).
 //! - **No way to tick an entity.** `blocked(no-entity-tick)`; the air branch therefore does nothing.
-//! - **No comparator read of a block entity's data from `analog_output`** (the hook gets a
-//!   `LevelHost`, which cannot resolve a block entity by position):
-//!   `blocked(analog-output-needs-block-entity-read)`. The formula is in
-//!   [`runtime::LaserBase::analog_output`] with its test, ready for the hook.
-//! - **A block state cannot be rewritten from a tick or a neighbour change without `set_block`**,
-//!   which recreates the block entity, so the surge's `enabled`/connection properties are not
-//!   declared and its redstone rule is read in the tick instead of a state.
+//! - **The comparator reads a mirror, not the block entity.** `analog_output` is handed a
+//!   `LevelHost`, which cannot resolve a block entity by position, so the laser base's tick
+//!   publishes its strength into [`runtime::AnalogMirror`] and the block Part reads it back
+//!   (at most one tick old; a change wakes the comparators beside it). The formula is
+//!   [`runtime::LaserBase::analog_output`], the jar's own `getAnalogOutputSignal`.
+//! - **A block state is written from a tick, not from `neighbor_changed`.** The pin's
+//!   `ServerHost::set_block_property` rewrites one property and keeps the block entity (its doc:
+//!   "The block entity stays"), and `block_entity_tick` receives that host - so the surge's
+//!   `enabled` and its five connection booleans are real block states written by its own tick.
+//!   The `neighbor_changed` hook's `LevelTicksHost` has no write, so a neighbour's change lands one
+//!   tick later than upstream's `neighborChanged`.
 //! - **The engine cannot put a mod block entity's data back from its item.**
 //!   `block_entity_item::place` merges the item's `minecraft:block_entity_data` and then
 //!   re-canonicalises the result; `block_entity_nbt::canonical` answers `None` for a block entity id
@@ -51,21 +55,25 @@ use std::hash::{Hash, Hasher};
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    BlockDropsEvent, BlockEntityPart, BlockEntityRef, BlockEntityTickEvent, BlockEntityTicksEvent,
-    BlockEntityTypeKey, BlockPart, BlockState, ClientHost, Command, CommandArgumentValue,
-    CommandInvocation, Compound, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, Direction,
-    EntityRef, Flow, GameEventContext, Hand, Hooks, Host, HostSide, HostTransaction, Identifier,
-    InteractionResult, ItemKey, ItemPart, ItemStack, LevelHost, LevelRef, MenuContainer, MenuPart,
-    MenuSlotRulesEvent, ModContainer, OnBlockPlacedByEvent, OnDestroyedByPlayerEvent, RandomSource,
-    RegisterCommandsEvent, RegisterConfigsEvent, Registrar, RegistrationContext,
-    RunModCommandEvent, Screen, ScreenDrawEvent, ScreenEvent, ServerHost, SoundSource,
-    StateForPlacementEvent, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
+    AnalogOutputEvent, BlockAnimateTickEvent, BlockDropsEvent, BlockEntityPart, BlockEntityRef,
+    BlockEntityTickEvent, BlockEntityTicksEvent, BlockEntityTypeKey, BlockPart, BlockState,
+    ClientHost, Command, CommandArgumentValue, CommandInvocation, Compound, ConfigKind,
+    ConfigLoadingEvent, ConfigReloadingEvent, Direction, EntityRef, Flow, GameEventContext, Hand,
+    HasAnalogOutputEvent, Hooks, Host, HostSide, HostTransaction, Identifier, InteractionResult,
+    ItemKey, ItemPart, ItemStack, LevelHost, LevelRef, MenuContainer, MenuPart, MenuSlotRulesEvent,
+    ModContainer, NeighbourUpdate, OnBlockPlacedByEvent, OnDestroyedByPlayerEvent, ParticleKey,
+    ParticleOptions, RandomSource, RegisterCommandsEvent, RegisterConfigsEvent, Registrar,
+    RegistrationContext, RunModCommandEvent, Screen, ScreenDrawEvent, ScreenEvent, ServerHost,
+    SoundSource, StateForPlacementEvent, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
+    WorldLifecycleEvent,
 };
 
 use crate::runtime::{
-    AUGMENT_SLOTS, Addon, LENS_SLOT, LaserBase, MAX_NETWORK_PIPES, MENU, Network, NetworkCache,
-    SLOT_COUNT, Surge, Target, Walked, WaterClick, Waterlogged, adopted_items, augment_slot,
-    grow_component, lens_fits, menu_data, pipe_pull, replacement_slot, slot_accepts, water_click,
+    AUGMENT_SLOTS, Addon, AnalogMirror, LENS_SLOT, LaserBase, MAX_NETWORK_PIPES, MENU, Network,
+    NetworkCache, SLOT_COUNT, Side, Surge, Surroundings, Target, Walked, WaterClick, Waterlogged,
+    adopted_items, augment_slot, grow_component, lens_fits, menu_data, particle_offset,
+    particle_roll, pipe_pull, pipe_sides, replacement_slot, slot_accepts, surge_connections,
+    water_click,
 };
 
 /// This mod's id: the manifest's, the config file's folder and the command root.
@@ -104,6 +112,10 @@ const KEY_SLOTS: &str = "slots";
 const KEY_CARRIED: &str = "carried";
 /// The surge's six-way state property (Titanium's `RotationType.SIX_WAY`).
 const FACING: &str = "facing";
+/// The surge's redstone state property (`SoulSurgeBlock.ENABLED`): false while a neighbour powers
+/// it. Written from the surge's own tick now that the pin can rewrite a property without
+/// recreating the block entity (`ServerHost::set_block_property`).
+const ENABLED: &str = "enabled";
 /// The two tags a surge must not accelerate: the mod's own and the convention tag.
 const CANT_ACCELERATE: [&str; 2] = [
     "industrialforegoingsouls:cant_accelerate",
@@ -133,9 +145,39 @@ static WATER_BUCKET_ITEM: OnceLock<ItemKey> = OnceLock::new();
 static BASE_ITEM: OnceLock<ItemKey> = OnceLock::new();
 static PIPE_ITEM: OnceLock<ItemKey> = OnceLock::new();
 static SURGE_ITEM: OnceLock<ItemKey> = OnceLock::new();
+/// The sculk soul the pipe's client animation spawns (`ParticleTypes.SCULK_SOUL`), resolved in
+/// `register` because the animate tick gets no registrar.
+static SCULK_SOUL: OnceLock<ParticleKey> = OnceLock::new();
+/// How many pipe particles the client's animate tick handed to the engine so far, printed by
+/// `/industrialforegoingsouls info` on a pipe. A harness readout (upstream has no command): the
+/// hosted run's `ctl state` particle map did not record a mod-spawned vanilla particle, so the
+/// in-game assertion counts the animate tick's own accepted submissions instead.
+static PIPE_PARTICLES_SPAWNED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// The network walks of the current tick: each connected component is walked once and reused by
 /// the pipes that tick in it (see [`with_pipe_network`]). A placement or a break drops it.
 static WALKS: Mutex<Option<NetworkCache>> = Mutex::new(None);
+/// The comparator mirror: the analogue strength each laser base last published, keyed by level
+/// id and position. `analog_output` is handed a `LevelHost`, which cannot resolve a block entity
+/// by position, so the machine's own tick publishes and the block Part reads it back (see
+/// [`runtime::AnalogMirror`] and §1.13 of the notes). Cleared when a world opens or closes.
+static ANALOG: Mutex<Option<AnalogMirror>> = Mutex::new(None);
+
+/// Run `f` on the comparator mirror, creating it on first use.
+fn with_analog<T>(f: impl FnOnce(&mut AnalogMirror) -> T) -> T {
+    let mut guard = ANALOG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    f(guard.get_or_insert_with(AnalogMirror::new))
+}
+
+/// Publish a machine's comparator strength. A change wakes the comparators beside it, as
+/// vanilla's `updateNeighbourForOutputSignal` does; an equal value updates nothing.
+fn publish_analog(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], strength: i32) {
+    let changed = with_analog(|mirror| mirror.publish(host.dimension(), pos, strength));
+    if changed && let Some(state) = level.block_state(&*host, pos) {
+        let _ = level.update_neighbors(host, pos, state, NeighbourUpdate::OutputSignal);
+    }
+}
 
 /// The mod has no settings: everything it keeps is in the block entities' saved compounds.
 #[derive(Default)]
@@ -154,6 +196,7 @@ impl Hooks for Mod {
         let _ = LENS_ITEM.set(r.item_key(runtime::LENS));
         let _ = BUCKET_ITEM.set(r.item_key(runtime::BUCKET));
         let _ = WATER_BUCKET_ITEM.set(r.item_key(runtime::WATER_BUCKET));
+        let _ = SCULK_SOUL.set(r.particle_key("minecraft:sculk_soul"));
         let _ = WARDEN_KIND.set(r.entity_type_key(WARDEN));
         // `block_drops` writes the carried payload onto these three items and is given no game
         // host, so they are resolved here; the placement hook that puts the payload back is
@@ -227,6 +270,56 @@ impl Hooks for Mod {
     fn config_reloading(&self, _host: HostSide, event: &mut ConfigReloadingEvent<'_>) {
         if event.config.mod_id == MOD_ID {
             config::loaded(&event.config.text);
+        }
+    }
+
+    /// A world opened or closed: the comparator mirror belongs to that world, so it goes.
+    fn world_lifecycle(&self, _host: &mut dyn ServerHost, _event: &mut WorldLifecycleEvent<'_>) {
+        with_analog(AnalogMirror::clear);
+    }
+
+    /// `SoulPipeBlock.animateTick`: the client picked this block for a random display tick.
+    /// Upstream rolls `SOUL_PIPES_PARTICLES` once per direction and, when both sides of that
+    /// direction's axis are joined, spawns one sculk soul drifting along it. The hook is asked for
+    /// every block in range (up to ~1,334 times a tick), so a state that is not the pipe exits on
+    /// the id, and the chance comes from the config in force.
+    fn block_animate_tick(&self, host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
+        if event.state.block().id(&*host) != PIPE {
+            return;
+        }
+        let Some(state) = host.block_state_string(event.state) else {
+            return;
+        };
+        let Some(sides) = pipe_sides(&state) else {
+            return;
+        };
+        let Some(key) = SCULK_SOUL.get() else {
+            return;
+        };
+        let chance = config::current().pipes_particles;
+        let options = ParticleOptions::simple(*key);
+        let origin = [
+            f64::from(event.pos[0]),
+            f64::from(event.pos[1]),
+            f64::from(event.pos[2]),
+        ];
+        for side in Side::ALL {
+            // Upstream draws the roll for every direction, before the join check.
+            let roll = event.random.next_double();
+            if !particle_roll(chance, roll) || !sides.both(side) {
+                continue;
+            }
+            let first = event.random.next_boolean();
+            let second = event.random.next_boolean();
+            let (offset, velocity) = particle_offset(side, first, second);
+            let at = [
+                origin[0] + offset[0],
+                origin[1] + offset[1],
+                origin[2] + offset[2],
+            ];
+            if host.add_particle(&options, at, velocity) {
+                PIPE_PARTICLES_SPAWNED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
         }
     }
 
@@ -500,6 +593,29 @@ impl BlockPart for Laser {
         }
         None
     }
+
+    /// A comparator asks only blocks that answer that they have an analogue output. This
+    /// machine's is its tank, as `SoulLaserBaseBlock.getAnalogOutputSignal` reads it.
+    fn has_analog_output(&self, level: &dyn LevelHost, event: &mut HasAnalogOutputEvent) {
+        if level.state_block(event.state) == Some(BASE) {
+            event.output = true;
+        }
+    }
+
+    /// The comparator's read: the strength this machine's tick last mirrored for the position.
+    /// `runtime::LaserBase::analog_output` is the formula; the handle the hook would need to read
+    /// the tank directly does not exist at this pin (§1.13).
+    fn analog_output(&self, level: &dyn LevelHost, event: &mut AnalogOutputEvent) {
+        if level.state_block(event.state) == Some(BASE) {
+            let strength = with_analog(|mirror| {
+                mirror.read(
+                    event.dimension.key().id(),
+                    [event.pos.x, event.pos.y, event.pos.z],
+                )
+            });
+            event.output = strength;
+        }
+    }
 }
 
 #[mod_api::horizon_part]
@@ -570,6 +686,9 @@ impl BlockEntityPart for Laser {
         if event.entity.data != data {
             event.entity.data = data.to_vec();
         }
+        // The comparator's read: the pin's `analog_output` cannot resolve a block entity, so the
+        // machine mirrors its strength here and the Part reads it back (§1.13).
+        publish_analog(host, level, event.pos, base.analog_output(&cfg));
     }
 
     /// The machine's menu layout (API 19): the two augment slots beside the catalyst, the tank and
@@ -578,32 +697,94 @@ impl BlockEntityPart for Laser {
         (event.block == BASE).then(screen_layout)
     }
 
-    /// The screen's readouts, from the menu's data slots `[souls, progress, bar]`: the tank and the
-    /// bar. The plain panel and the slot frames are Horizon's.
-    fn screen_draw(&self, _host: &dyn ClientHost, event: &mut ScreenDrawEvent<'_>) {
+    /// The screen's readouts, from the menu's data slots `[souls, progress, bar]`: the soul tank
+    /// and the progress arrow as geometry, and the labels from `lang/`. The plain panel and the
+    /// slot frames are Horizon's, drawn under this.
+    ///
+    /// Every rectangle is at whole GUI pixels off the integral `origin`
+    /// (`HudBatch::centered_origin` truncates), so the harness can count them exactly: each colour
+    /// below is used once, and the 4x4 marker gives it the GUI scale without assuming one.
+    fn screen_draw(&self, host: &dyn ClientHost, event: &mut ScreenDrawEvent<'_>) {
         if event.block != BASE {
             return;
         }
-        let souls = event.data.first().copied().unwrap_or(0);
-        let progress = event.data.get(1).copied().unwrap_or(0);
-        let bar = event.data.get(2).copied().unwrap_or(0);
+        let souls = u32::try_from(event.data.first().copied().unwrap_or(0)).unwrap_or(0);
+        let progress = u32::try_from(event.data.get(1).copied().unwrap_or(0)).unwrap_or(0);
+        let bar = u32::try_from(event.data.get(2).copied().unwrap_or(0)).unwrap_or(0);
+        let capacity = config::current().soul_storage;
         let [x, y] = event.origin;
-        let tank = format!("{souls} / {} souls", config::current().soul_storage);
+        let tank = format!("{souls} / {capacity} souls");
         let cycle = format!("{progress} / {bar}");
+        let label =
+            |key: &str, english: &str| host.translate(key).unwrap_or_else(|| english.to_owned());
+        // The tank: a background the whole bar's width, then the fill.
+        event
+            .draw
+            .fill([x + 8.0, y + 20.0, 60.0, 8.0], BAR_BACKGROUND);
+        event.draw.fill(
+            [
+                x + 8.0,
+                y + 20.0,
+                runtime::tank_width(souls, capacity, runtime::TANK_BAR_WIDTH) as f32,
+                8.0,
+            ],
+            TANK_FILL,
+        );
+        // The progress arrow: the shaft's background and fill, then a fixed head.
+        event
+            .draw
+            .fill([x + 92.0, y + 20.0, 44.0, 6.0], BAR_BACKGROUND);
+        event.draw.fill(
+            [
+                x + 92.0,
+                y + 20.0,
+                runtime::progress_width(progress, bar, runtime::PROGRESS_BAR_WIDTH) as f32,
+                6.0,
+            ],
+            ARROW_FILL,
+        );
+        // A quad's four corners: the head is the triangle, its last corner repeated.
+        event.draw.quad(
+            [
+                [x + 136.0, y + 16.0],
+                [x + 136.0, y + 30.0],
+                [x + 147.0, y + 23.0],
+                [x + 147.0, y + 23.0],
+            ],
+            ARROW_HEAD,
+        );
+        // The harness's scale marker: a fixed area the pixel counts divide by.
+        event
+            .draw
+            .fill([x + 168.0, y + 6.0, 4.0, 4.0], SCALE_MARKER);
         event
             .draw
             .text(&tank, [x + 8.0, y + 8.0], 0xFF404040, false);
         event
             .draw
             .text(&cycle, [x + 92.0, y + 8.0], 0xFF404040, false);
-        event
-            .draw
-            .text("catalyst", [x + 98.0, y + 56.0], 0xFF404040, false);
-        event
-            .draw
-            .text("augments", [x + 8.0, y + 56.0], 0xFF404040, false);
+        event.draw.text(
+            &label("industrialforegoingsouls.screen.catalyst", "catalyst"),
+            [x + 98.0, y + 56.0],
+            0xFF404040,
+            false,
+        );
+        event.draw.text(
+            &label("industrialforegoingsouls.screen.augments", "augments"),
+            [x + 8.0, y + 56.0],
+            0xFF404040,
+            false,
+        );
     }
 }
+
+/// The screen's colours, one use each so a pixel count names one element: both bars' background,
+/// the tank's fill, the arrow's shaft and head, and the marker that carries the GUI scale.
+const BAR_BACKGROUND: u32 = 0xFF10_2030;
+const TANK_FILL: u32 = 0xFF22_AAFF;
+const ARROW_FILL: u32 = 0xFF22_BB22;
+const ARROW_HEAD: u32 = 0xFF33_CC33;
+const SCALE_MARKER: u32 = 0xFF44_5566;
 
 /// The machine's container: three slots (the catalyst at 0, the augment slots at 1 and 2), the menu
 /// type the content declares, and **no** automation access — upstream's catalyst is `FaceMode.NONE`
@@ -962,18 +1143,25 @@ impl BlockEntityPart for SurgePart {
         let Some(level) = host.level(host.dimension()) else {
             return;
         };
-        // Upstream keeps an `enabled` block state that `neighborChanged` sets from
-        // `hasNeighborSignal`; with no way to rewrite a state outside `set_block` (which would
-        // recreate the block entity) the tick asks the signal directly. Same rule, one step later.
-        if level.has_neighbor_signal(&*host, event.pos) {
+        let facing = level
+            .block_property(&*host, event.pos, FACING)
+            .unwrap_or_default();
+        // Upstream keeps `enabled` and its five connection booleans as block states that
+        // `neighborChanged` rewrites. The pin can rewrite a property and keep the block entity
+        // (`ServerHost::set_block_property`: "The block entity stays"), so this tick carries the
+        // same states from the same reads instead of approximating them.
+        let around = joining_neighbours(host, level, event.pos);
+        for (key, value) in surge_connections(&facing, around).properties() {
+            set_surge_property(host, level, event.pos, key, value);
+        }
+        let powered = level.has_neighbor_signal(&*host, event.pos);
+        set_surge_property(host, level, event.pos, ENABLED, !powered);
+        if powered {
             return;
         }
         let saved = event.entity.nbt.clone();
         let cfg = config::current();
         let mut surge = Surge::from_saved(read_int(&saved, KEY_WAIT));
-        let facing = level
-            .block_property(&*host, event.pos, FACING)
-            .unwrap_or_default();
         let target_pos = direction(&facing).map(|direction| {
             let offset = direction.opposite().normal();
             [
@@ -1566,10 +1754,12 @@ fn readout(host: &mut dyn ServerHost, pos: [i32; 3]) -> String {
             );
             let water = waterlogged_at(host, level, pos);
             format!(
-                "Soul Pipe at {pos:?}: network {}/{}, waterlogged {}, t={time}",
+                "Soul Pipe at {pos:?}: network {}/{}, waterlogged {}, particles {:.2}, spawned {}, t={time}",
                 network.total(),
                 network.capacity(&cfg),
-                water.property()
+                water.property(),
+                cfg.pipes_particles,
+                PIPE_PARTICLES_SPAWNED.load(std::sync::atomic::Ordering::Relaxed)
             )
         }
         Some(kind) if Some(kind) == SURGE_KIND.get().copied() => {
@@ -1685,6 +1875,45 @@ fn accelerable(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> boo
     !CANT_ACCELERATE
         .iter()
         .any(|tag| host.block_in_tag(block, tag) == Some(true))
+}
+
+/// Whether the neighbour of `pos` in `direction` is a soul pipe or another surge, which is what
+/// `SoulSurgeBlock` joins to (`instanceof SoulPipeBlock || equals(SOUL_SURGE_BLOCK)`).
+fn joins(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], direction: Direction) -> bool {
+    let offset = direction.normal();
+    let at = [pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]];
+    level.block(host, at).is_some_and(|block| {
+        Some(block) == host.block_key(PIPE) || Some(block) == host.block_key(SURGE)
+    })
+}
+
+/// The six neighbours of `pos` that join a surge, in absolute directions.
+fn joining_neighbours(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Surroundings {
+    Surroundings {
+        north: joins(host, level, pos, Direction::North),
+        south: joins(host, level, pos, Direction::South),
+        east: joins(host, level, pos, Direction::East),
+        west: joins(host, level, pos, Direction::West),
+        up: joins(host, level, pos, Direction::Up),
+        down: joins(host, level, pos, Direction::Down),
+    }
+}
+
+/// One boolean property of the block at `pos`, written only when it differs. The pin's
+/// `set_block_property` is `Level.setBlock` with `UPDATE_ALL` - neighbours and clients are told
+/// and the block entity stays - so an unchanged write is skipped rather than paid every tick.
+fn set_surge_property(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    key: &str,
+    value: bool,
+) {
+    let text = if value { "true" } else { "false" };
+    if level.block_property(&*host, pos, key).as_deref() == Some(text) {
+        return;
+    }
+    host.set_block_property(pos, key, text);
 }
 
 /// A living entity's health, through the handle the host gives for it.

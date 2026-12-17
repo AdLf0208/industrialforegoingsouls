@@ -845,6 +845,124 @@ impl Surge {
 }
 
 // -----------------------------------------------------------------------
+// The surge's block state (slice 0.2.9)
+// -----------------------------------------------------------------------
+
+/// Which of a surge's six neighbours are a soul pipe or another surge, in absolute directions.
+/// `SoulSurgeBlock` asks exactly this (`instanceof SoulPipeBlock || equals(SOUL_SURGE_BLOCK)`)
+/// when it sets its connection properties.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Surroundings {
+    /// The neighbour to the north.
+    pub north: bool,
+    /// The neighbour to the south.
+    pub south: bool,
+    /// The neighbour to the east.
+    pub east: bool,
+    /// The neighbour to the west.
+    pub west: bool,
+    /// The neighbour above.
+    pub up: bool,
+    /// The neighbour below.
+    pub down: bool,
+}
+
+/// The five connection properties `SoulSurgeBlock` declares (`TOP_CONN`, `UP_CONN`, `DOWN_CONN`,
+/// `EAST_CONN`, `WEST_CONN`), under the names its blockstate uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SurgeConnections {
+    /// `top`: the block in front of the surge (the facing side) joins it.
+    pub top: bool,
+    /// `up`: the model's up side.
+    pub up: bool,
+    /// `down`: the model's down side.
+    pub down: bool,
+    /// `east`: the model's east side.
+    pub east: bool,
+    /// `west`: the model's west side.
+    pub west: bool,
+}
+
+impl SurgeConnections {
+    /// The five properties as the state names them, in a fixed order, for the glue's write loop.
+    #[must_use]
+    pub fn properties(&self) -> [(&'static str, bool); 5] {
+        [
+            ("top", self.top),
+            ("up", self.up),
+            ("down", self.down),
+            ("east", self.east),
+            ("west", self.west),
+        ]
+    }
+}
+
+/// The connection properties from the surge's `facing` and which neighbours join it, exactly as
+/// `SoulSurgeBlock.neighborChanged` sets them: `top` is the block in front (the facing side); for a
+/// horizontal facing `east` is the facing's clockwise side, `west` its counter-clockwise one and
+/// `up`/`down` are up/down; for a vertical facing the sides are fixed - `east`/`west` are
+/// east/west, `up` is south and `down` north, which is the jar's own code for a vertical facing.
+/// An unknown facing names no connection.
+#[must_use]
+pub fn surge_connections(facing: &str, around: Surroundings) -> SurgeConnections {
+    // `SoulSurgeBlock.checkSurgeConnection`: a vertical facing checks the absolute directions;
+    // a horizontal one checks the sides of its own frame, which rotate with it (the model's
+    // `east` is the facing's clockwise side, `west` its counter-clockwise one).
+    let (front, left, right, top, bottom) = match facing {
+        "up" => (
+            around.up,
+            around.east,
+            around.west,
+            around.south,
+            around.north,
+        ),
+        "down" => (
+            around.down,
+            around.east,
+            around.west,
+            around.south,
+            around.north,
+        ),
+        "north" => (
+            around.north,
+            around.east,
+            around.west,
+            around.up,
+            around.down,
+        ),
+        "east" => (
+            around.east,
+            around.south,
+            around.north,
+            around.up,
+            around.down,
+        ),
+        "south" => (
+            around.south,
+            around.west,
+            around.east,
+            around.up,
+            around.down,
+        ),
+        "west" => (
+            around.west,
+            around.north,
+            around.south,
+            around.up,
+            around.down,
+        ),
+        _ => (false, false, false, false, false),
+    };
+    SurgeConnections {
+        top: front,
+        up: top,
+        down: bottom,
+        east: left,
+        west: right,
+    }
+}
+
+// -----------------------------------------------------------------------
 // The menu and its slots (slice 0.2.4)
 // -----------------------------------------------------------------------
 
@@ -931,6 +1049,237 @@ pub fn slot_accepts(slot: usize, lens: bool, addon: Addon, seated: bool) -> bool
 pub fn adopted_items(lens: Option<&str>, augments: [Option<&str>; 2]) -> [Option<String>; 3] {
     let adopt = |item: Option<&str>| item.map(str::to_owned);
     [adopt(lens), adopt(augments[0]), adopt(augments[1])]
+}
+
+/// The width, in GUI pixels, of the screen's soul-tank bar.
+pub const TANK_BAR_WIDTH: u32 = 60;
+
+/// The width, in GUI pixels, of the screen's progress bar (the arrow's shaft).
+pub const PROGRESS_BAR_WIDTH: u32 = 44;
+
+/// How much of a `width`-pixel bar a tank of `souls` of `capacity` fills: the integer GUI-pixel
+/// count the screen draws and the harness asserts, so both read the same number. A capacity of
+/// zero (no config can make one, but a literal can) is an empty bar, never a division by zero.
+#[must_use]
+pub fn tank_width(souls: u32, capacity: u32, width: u32) -> u32 {
+    if capacity == 0 {
+        return 0;
+    }
+    // 64-bit: a config or a literal may carry a tank past what 32 bits multiplies to.
+    let ratio = u64::from(souls.min(capacity)) * u64::from(width) / u64::from(capacity);
+    u32::try_from(ratio).unwrap_or(width)
+}
+
+/// How much of a `width`-pixel progress bar `progress` of `bar` fills, the same integer rule as
+/// [`tank_width`]. A bar of zero is an empty arrow.
+#[must_use]
+pub fn progress_width(progress: u32, bar: u32, width: u32) -> u32 {
+    if bar == 0 {
+        return 0;
+    }
+    let ratio = u64::from(progress.min(bar)) * u64::from(width) / u64::from(bar);
+    u32::try_from(ratio).unwrap_or(width)
+}
+
+// -----------------------------------------------------------------------
+// The pipe's client particles (`SoulPipeBlock.animateTick`, slice 0.2.10)
+// -----------------------------------------------------------------------
+
+/// This port's pipe block id, the state string [`pipe_sides`] reads.
+pub const PIPE_BLOCK: &str = "industrialforegoingsouls:soul_network_pipe";
+
+/// How far off the pipe's centre line a particle starts, upstream's `border`.
+pub const PARTICLE_BORDER: f64 = 0.34;
+
+/// The divisor upstream gives the direction's normal for a particle's velocity, so a particle
+/// crosses a block in twelve ticks.
+pub const PARTICLE_VELOCITY: f64 = 12.0;
+
+/// One of a block's six sides, in `Direction::ALL`'s order (down, up, north, south, west, east) -
+/// upstream's `Direction.values()` order too, so the random draws come in the same order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Down,
+    Up,
+    North,
+    South,
+    West,
+    East,
+}
+
+impl Side {
+    /// Every side, in the engine's order.
+    pub const ALL: [Self; 6] = [
+        Self::Down,
+        Self::Up,
+        Self::North,
+        Self::South,
+        Self::West,
+        Self::East,
+    ];
+
+    /// Its place in [`Side::ALL`].
+    const fn index(self) -> usize {
+        self as usize
+    }
+
+    /// The side facing the other way.
+    #[must_use]
+    pub fn opposite(self) -> Self {
+        match self {
+            Self::Down => Self::Up,
+            Self::Up => Self::Down,
+            Self::North => Self::South,
+            Self::South => Self::North,
+            Self::West => Self::East,
+            Self::East => Self::West,
+        }
+    }
+
+    /// This side's unit offset from the block's origin (east is +x, up is +y, south is +z).
+    #[must_use]
+    pub fn normal(self) -> [f64; 3] {
+        match self {
+            Self::Down => [0.0, -1.0, 0.0],
+            Self::Up => [0.0, 1.0, 0.0],
+            Self::North => [0.0, 0.0, -1.0],
+            Self::South => [0.0, 0.0, 1.0],
+            Self::West => [-1.0, 0.0, 0.0],
+            Self::East => [1.0, 0.0, 0.0],
+        }
+    }
+
+    /// The state property's name, as the pipe's declaration spells it.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Down => "down",
+            Self::Up => "up",
+            Self::North => "north",
+            Self::South => "south",
+            Self::West => "west",
+            Self::East => "east",
+        }
+    }
+}
+
+/// The pipe's six joined sides, read from its block state string. The jar keeps a three-value
+/// enum a side (`none|block|pipe`); this pin's pipe shape is one boolean a side, so joined is
+/// `!= none` and both joined states count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PipeSides([bool; 6]);
+
+impl PipeSides {
+    /// Whether the pipe joined that side.
+    #[must_use]
+    pub fn joined(self, side: Side) -> bool {
+        self.0[side.index()]
+    }
+
+    /// Whether both sides of the side's axis are joined - upstream's
+    /// `connected && oppositeConnected`, the condition a particle draws under.
+    #[must_use]
+    pub fn both(self, side: Side) -> bool {
+        self.joined(side) && self.joined(side.opposite())
+    }
+}
+
+/// Parse a pipe's state string (`…soul_network_pipe[down=false,east=true,…]`) into its sides.
+/// `None` when the string is not this pipe's; a property the string omits is not joined.
+#[must_use]
+pub fn pipe_sides(state: &str) -> Option<PipeSides> {
+    let (block, properties) = state.split_once('[')?;
+    if block != PIPE_BLOCK {
+        return None;
+    }
+    let mut sides = PipeSides([false; 6]);
+    for property in properties.trim_end_matches(']').split(',') {
+        let Some((name, value)) = property.split_once('=') else {
+            continue;
+        };
+        let Some(side) = Side::ALL.into_iter().find(|side| side.name() == name) else {
+            continue;
+        };
+        sides.0[side.index()] = value == "true";
+    }
+    Some(sides)
+}
+
+/// Upstream's per-direction roll, `random.nextDouble() <= SOUL_PIPES_PARTICLES`. A `<=`, so at a
+/// chance of zero an exact zero roll still draws, as upstream's does.
+#[must_use]
+pub fn particle_roll(chance: f64, roll: f64) -> bool {
+    roll <= chance
+}
+
+/// The particle one spawn draws: its offset from the block's origin and its velocity, in blocks a
+/// tick. `first` and `second` are the two `nextBoolean()` draws (`true` is the minus border), taken
+/// in upstream's order per axis: y then z for x, y then x for z, x then z for y.
+#[must_use]
+pub fn particle_offset(side: Side, first: bool, second: bool) -> ([f64; 3], [f64; 3]) {
+    // Upstream: `0.5 + (random.nextBoolean() ? -border : border)`.
+    let draw = |minus: bool| {
+        if minus {
+            0.5 - PARTICLE_BORDER
+        } else {
+            0.5 + PARTICLE_BORDER
+        }
+    };
+    let (first, second) = (draw(first), draw(second));
+    let offset = match side {
+        Side::West | Side::East => [0.5, first, second],
+        Side::North | Side::South => [second, first, 0.5],
+        Side::Down | Side::Up => [first, 0.5, second],
+    };
+    let normal = side.normal();
+    let velocity = [
+        normal[0] / PARTICLE_VELOCITY,
+        normal[1] / PARTICLE_VELOCITY,
+        normal[2] / PARTICLE_VELOCITY,
+    ];
+    (offset, velocity)
+}
+
+/// The mirror a comparator reads: the analogue strength each machine last published, keyed by
+/// level id and position.
+///
+/// The pin's `analog_output` hook is handed a `LevelHost`, which can read a `BlockEntityRef` but
+/// cannot resolve one from a position, and the handle's fields are private. The machine's own
+/// tick therefore publishes its strength here (it runs every tick, so the value is at most one
+/// tick old), and the block Part reads the mirror back. This is the route the pin leaves open;
+/// §1.13 records the measurement.
+#[derive(Default)]
+pub struct AnalogMirror {
+    values: std::collections::HashMap<(String, [i32; 3]), i32>,
+}
+
+impl AnalogMirror {
+    /// An empty mirror.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Forget every entry: the positions belong to one world, and a world closes.
+    pub fn clear(&mut self) {
+        self.values.clear();
+    }
+
+    /// Publish a machine's strength; `true` when it changed (the caller then wakes the
+    /// comparators beside it, as vanilla's `updateNeighbourForOutputSignal` does). A value
+    /// outside 0..=15 is clamped, never refused.
+    pub fn publish(&mut self, dimension: &str, pos: [i32; 3], strength: i32) -> bool {
+        let strength = strength.clamp(0, 15);
+        self.values.insert((dimension.to_owned(), pos), strength) != Some(strength)
+    }
+
+    /// The strength at a position, `0` for a machine that has not ticked there yet.
+    #[must_use]
+    pub fn read(&self, dimension: &str, pos: [i32; 3]) -> i32 {
+        self.values
+            .get(&(dimension.to_owned(), pos))
+            .copied()
+            .unwrap_or(0)
+    }
 }
 
 #[cfg(test)]
@@ -1353,6 +1702,194 @@ mod tests {
     fn a_negative_saved_counter_is_an_empty_one() {
         assert_eq!(Surge::from_saved(-20).ticking_time, 0);
         assert_eq!(Surge::from_saved(7).ticking_time, 7);
+    }
+
+    // -----------------------------------------------------------------------
+    // The surge's block state (slice 0.2.9)
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn a_north_facing_surge_names_its_neighbours_by_its_model_sides() {
+        // SoulSurgeBlock.neighborChanged: TOP is pos.relative(facing); EAST/WEST come from
+        // getFacingFromSide, which for a horizontal facing is the clockwise/counter-clockwise
+        // side of it, and UP/DOWN are up/down.
+        let front = surge_connections(
+            "north",
+            Surroundings {
+                north: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(front.top, "the facing side is `top`");
+        assert_eq!(
+            front.properties(),
+            [
+                ("top", true),
+                ("up", false),
+                ("down", false),
+                ("east", false),
+                ("west", false)
+            ]
+        );
+        let east = surge_connections(
+            "north",
+            Surroundings {
+                east: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(
+            east.east,
+            "facing north, the east neighbour is the east side"
+        );
+        assert!(!east.west);
+        let west = surge_connections(
+            "north",
+            Surroundings {
+                west: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(west.west);
+        let up = surge_connections(
+            "north",
+            Surroundings {
+                up: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(up.up);
+        let down = surge_connections(
+            "north",
+            Surroundings {
+                down: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(down.down);
+        let back = surge_connections(
+            "north",
+            Surroundings {
+                south: true,
+                ..Surroundings::default()
+            },
+        );
+        assert_eq!(
+            back,
+            SurgeConnections::default(),
+            "the back side names nothing"
+        );
+    }
+
+    #[test]
+    fn an_east_facing_surge_rotates_its_side_properties() {
+        // Facing east: clockwise is south (the `east` property), counter-clockwise is north
+        // (the `west` one); the front is east and the back west.
+        let south = surge_connections(
+            "east",
+            Surroundings {
+                south: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(south.east);
+        assert!(!south.west);
+        let north = surge_connections(
+            "east",
+            Surroundings {
+                north: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(north.west);
+        let front = surge_connections(
+            "east",
+            Surroundings {
+                east: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(front.top);
+        let back = surge_connections(
+            "east",
+            Surroundings {
+                west: true,
+                ..Surroundings::default()
+            },
+        );
+        assert_eq!(back, SurgeConnections::default());
+    }
+
+    #[test]
+    fn a_vertical_surge_uses_the_jars_fixed_side_mapping() {
+        // Facing up or down: EAST/WEST are east/west, UP is south, DOWN is north, and TOP is the
+        // facing side (above for up, below for down) - the jar's own branch for a vertical facing.
+        for facing in ["up", "down"] {
+            let east = surge_connections(
+                facing,
+                Surroundings {
+                    east: true,
+                    ..Surroundings::default()
+                },
+            );
+            assert!(east.east, "{facing}: east is east");
+            let west = surge_connections(
+                facing,
+                Surroundings {
+                    west: true,
+                    ..Surroundings::default()
+                },
+            );
+            assert!(west.west, "{facing}: west is west");
+            let south = surge_connections(
+                facing,
+                Surroundings {
+                    south: true,
+                    ..Surroundings::default()
+                },
+            );
+            assert!(south.up, "{facing}: south is up");
+            let north = surge_connections(
+                facing,
+                Surroundings {
+                    north: true,
+                    ..Surroundings::default()
+                },
+            );
+            assert!(north.down, "{facing}: north is down");
+        }
+        let above = surge_connections(
+            "up",
+            Surroundings {
+                up: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(above.top, "facing up, the block above is in front");
+        let below = surge_connections(
+            "down",
+            Surroundings {
+                down: true,
+                ..Surroundings::default()
+            },
+        );
+        assert!(below.top, "facing down, the block below is in front");
+    }
+
+    #[test]
+    fn an_unknown_facing_names_no_connection() {
+        let all = Surroundings {
+            north: true,
+            south: true,
+            east: true,
+            west: true,
+            up: true,
+            down: true,
+        };
+        assert_eq!(
+            surge_connections("sideways", all),
+            SurgeConnections::default()
+        );
     }
 
     // -----------------------------------------------------------------------
@@ -2004,5 +2541,205 @@ mod tests {
             SOUL_TIME - 1,
             "the default soul buys 300 ticks, less the one spent"
         );
+    }
+
+    /// The screen's tank bar is integer GUI pixels: a full tank is the whole bar, an empty one
+    /// nothing, half a tank half the bar, and a value past its maximum is the maximum.
+    #[test]
+    fn the_tank_bar_fills_in_proportion() {
+        assert_eq!(tank_width(1350, 1350, TANK_BAR_WIDTH), TANK_BAR_WIDTH);
+        assert_eq!(tank_width(0, 1350, TANK_BAR_WIDTH), 0);
+        assert_eq!(tank_width(675, 1350, TANK_BAR_WIDTH), 30);
+        assert_eq!(tank_width(5000, 1350, TANK_BAR_WIDTH), TANK_BAR_WIDTH);
+        assert_eq!(
+            tank_width(5, 0, TANK_BAR_WIDTH),
+            0,
+            "a capacity of zero is an empty bar, not a division by zero"
+        );
+    }
+
+    /// The progress arrow follows the same rule, and a bar of zero is an empty arrow.
+    #[test]
+    fn the_progress_arrow_fills_in_proportion() {
+        assert_eq!(progress_width(0, 20, PROGRESS_BAR_WIDTH), 0);
+        assert_eq!(progress_width(10, 20, PROGRESS_BAR_WIDTH), 22);
+        assert_eq!(
+            progress_width(20, 20, PROGRESS_BAR_WIDTH),
+            PROGRESS_BAR_WIDTH
+        );
+        assert_eq!(
+            progress_width(99, 20, PROGRESS_BAR_WIDTH),
+            PROGRESS_BAR_WIDTH
+        );
+        assert_eq!(
+            progress_width(3, 0, PROGRESS_BAR_WIDTH),
+            0,
+            "a bar of zero is an empty arrow, not a division by zero"
+        );
+    }
+
+    // -- the pipe's client particles (slice 0.2.10) --
+
+    /// A real pipe state, as phase J read it back: the middle pipe of a line, joined east and
+    /// west.
+    const PIPE_STATE: &str = "industrialforegoingsouls:soul_network_pipe[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=true]";
+
+    #[test]
+    fn the_pipes_state_parses_its_six_sides() {
+        let sides = pipe_sides(PIPE_STATE).expect("the pipe's own state");
+        assert!(sides.joined(Side::East) && sides.joined(Side::West));
+        for side in [Side::Down, Side::Up, Side::North, Side::South] {
+            assert!(
+                !sides.joined(side),
+                "{side:?} is not joined in {PIPE_STATE}"
+            );
+        }
+        assert!(
+            pipe_sides("minecraft:stone").is_none(),
+            "a plain block is not the pipe"
+        );
+    }
+
+    #[test]
+    fn a_side_the_state_omits_is_not_joined() {
+        let sides = pipe_sides("industrialforegoingsouls:soul_network_pipe[east=true]")
+            .expect("a pipe state");
+        assert!(sides.joined(Side::East));
+        assert!(!sides.joined(Side::West), "west was not in the string");
+    }
+
+    #[test]
+    fn a_particle_draws_only_when_both_sides_of_its_axis_are_joined() {
+        let sides = pipe_sides(PIPE_STATE).expect("the pipe's own state");
+        assert!(sides.both(Side::East) && sides.both(Side::West));
+        assert!(!sides.both(Side::North) && !sides.both(Side::South));
+        assert!(!sides.both(Side::Up) && !sides.both(Side::Down));
+        let one = pipe_sides("industrialforegoingsouls:soul_network_pipe[east=true]")
+            .expect("a pipe state");
+        assert!(!one.both(Side::East), "one joined side is not both");
+    }
+
+    #[test]
+    fn the_chance_is_a_less_or_equal() {
+        assert!(
+            particle_roll(0.1, 0.1),
+            "the boundary draws, as upstream's <= does"
+        );
+        assert!(!particle_roll(0.1, 0.11));
+        assert!(particle_roll(1.0, 0.999));
+        assert!(
+            particle_roll(0.0, 0.0),
+            "an exact zero roll draws even at chance 0"
+        );
+        assert!(!particle_roll(0.0, 0.5));
+    }
+
+    #[test]
+    fn a_particle_along_x_sits_in_the_pipes_cross_section() {
+        // Axis X: x = 0.5, y = 0.5 -/+ border, z = 0.5 -/+ border, y the first draw.
+        assert_eq!(
+            particle_offset(Side::East, true, false),
+            (
+                [0.5, 0.5 - PARTICLE_BORDER, 0.5 + PARTICLE_BORDER],
+                [1.0 / 12.0, 0.0, 0.0]
+            )
+        );
+        assert_eq!(
+            particle_offset(Side::West, false, true),
+            (
+                [0.5, 0.5 + PARTICLE_BORDER, 0.5 - PARTICLE_BORDER],
+                [-1.0 / 12.0, 0.0, 0.0]
+            )
+        );
+    }
+
+    #[test]
+    fn a_particle_along_y_draws_x_then_z() {
+        assert_eq!(
+            particle_offset(Side::Up, true, false),
+            (
+                [0.5 - PARTICLE_BORDER, 0.5, 0.5 + PARTICLE_BORDER],
+                [0.0, 1.0 / 12.0, 0.0]
+            )
+        );
+        assert_eq!(
+            particle_offset(Side::Down, false, true),
+            (
+                [0.5 + PARTICLE_BORDER, 0.5, 0.5 - PARTICLE_BORDER],
+                [0.0, -1.0 / 12.0, 0.0]
+            )
+        );
+    }
+
+    #[test]
+    fn a_particle_along_z_draws_y_then_x() {
+        assert_eq!(
+            particle_offset(Side::South, true, false),
+            (
+                [0.5 + PARTICLE_BORDER, 0.5 - PARTICLE_BORDER, 0.5],
+                [0.0, 0.0, 1.0 / 12.0]
+            )
+        );
+        assert_eq!(
+            particle_offset(Side::North, false, true),
+            (
+                [0.5 - PARTICLE_BORDER, 0.5 + PARTICLE_BORDER, 0.5],
+                [0.0, 0.0, -1.0 / 12.0]
+            )
+        );
+    }
+
+    #[test]
+    fn every_side_has_its_opposite_and_its_normal() {
+        assert_eq!(Side::East.opposite(), Side::West);
+        assert_eq!(Side::North.opposite(), Side::South);
+        assert_eq!(Side::Up.opposite(), Side::Down);
+        assert_eq!(Side::East.normal(), [1.0, 0.0, 0.0]);
+        assert_eq!(Side::Down.normal(), [0.0, -1.0, 0.0]);
+    }
+
+    // -----------------------------------------------------------------------
+    // The comparator mirror (slice 0.2.11)
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn an_unpublished_machine_reads_zero() {
+        let mirror = AnalogMirror::new();
+        assert_eq!(mirror.read("minecraft:the_end", [194, 101, 0]), 0);
+    }
+
+    #[test]
+    fn a_published_strength_reads_back_at_its_own_position_only() {
+        let mut mirror = AnalogMirror::new();
+        assert!(mirror.publish("minecraft:the_end", [194, 101, 0], 7));
+        assert_eq!(mirror.read("minecraft:the_end", [194, 101, 0]), 7);
+        assert_eq!(mirror.read("minecraft:the_end", [194, 101, 1]), 0);
+        assert_eq!(mirror.read("minecraft:overworld", [194, 101, 0]), 0);
+    }
+
+    #[test]
+    fn an_unchanged_strength_is_not_republished() {
+        let mut mirror = AnalogMirror::new();
+        assert!(mirror.publish("minecraft:the_end", [0, 100, 0], 3));
+        assert!(!mirror.publish("minecraft:the_end", [0, 100, 0], 3));
+        assert!(mirror.publish("minecraft:the_end", [0, 100, 0], 4));
+        assert_eq!(mirror.read("minecraft:the_end", [0, 100, 0]), 4);
+    }
+
+    #[test]
+    fn a_strength_outside_the_wire_range_is_clamped() {
+        let mut mirror = AnalogMirror::new();
+        mirror.publish("minecraft:the_end", [1, 2, 3], 40);
+        assert_eq!(mirror.read("minecraft:the_end", [1, 2, 3]), 15);
+        mirror.publish("minecraft:the_end", [1, 2, 3], -4);
+        assert_eq!(mirror.read("minecraft:the_end", [1, 2, 3]), 0);
+    }
+
+    #[test]
+    fn a_closed_world_leaves_no_strength_behind() {
+        let mut mirror = AnalogMirror::new();
+        mirror.publish("minecraft:the_end", [5, 100, 5], 9);
+        mirror.clear();
+        assert_eq!(mirror.read("minecraft:the_end", [5, 100, 5]), 0);
     }
 }
