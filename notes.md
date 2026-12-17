@@ -1,4 +1,4 @@
-# `industrialforegoingsouls` — Industrial Foregoing: Souls 0.2.6
+# `industrialforegoingsouls` — Industrial Foregoing: Souls 0.2.11
 
 The three blocks that are one soul economy, ported from **Industrial Foregoing: Souls 1.21.1-1.10.7**
 into Rust for Horizon 26.3 at the campaign pin.
@@ -8,10 +8,15 @@ into Rust for Horizon 26.3 at the campaign pin.
 | class · tier | **content · machines** (`ports/ledger.csv`) |
 | licence | **MIT**, read from the jar's `META-INF/neoforge.mods.toml` (`audit_licences.py --mod industrialforegoingsouls --fetch` → `declared MIT / effective MIT`), rank **0** |
 | approach (`horizon/docs/modpacks.md`) | **agent port** of the behaviour, with the jar's content carried (models, blockstates, textures, recipes, loot, tags) |
-| pin | Horizon `0a875da91dbb0fdcb7ba8c42c11341aa229af51a`, horizon-mixins `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` |
+| pin | Horizon `7ec3f5b46c2cd06bff377e8080bffef3e7edff19`, horizon-mixins `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` (re-cut 2026-12-16; §1.9) |
 | upstream | `InnovativeOnlineIndustries/Industrial-Foregoing-Souls`, commit `bf736d2f1140da25747ab97d8c160b44d8a0bb7f` (2026-01-10, the jar's `1.10.7`); the jar is `ports/_shared/licence-cache/industrial-foregoing-souls-1.21.1-1.10.7.jar`, sha256 `f4fb3640…67ec` |
-| package | `industrialforegoingsouls.hmod`, **121,876 B**, sha256 `45b62107ace1e3d80a6d25c71571f30b3671fb1b0578045c3c3627bda36fe439`, 65 entries, no packed `Cargo.lock` |
-| registry | **first publication**, open on PR #1605; that PR publishes **`0.2.2`** (0.2.0/0.2.1 were dropped at the reviewer's rule — neither carried the declared dependency or the MIT notice). This is `0.2.6` appended to #1605, title `Add industrialforegoingsouls 0.2.6` (the id is not on `main`) |
+| package | `industrialforegoingsouls.hmod`, **137,002 B**, sha256 `6178010e180bbc683902e550c23fdf1113863c6c0c50e717a12da2fb48347349`, 68 entries, no packed `Cargo.lock` (0.2.11, built twice byte-identical at `7ec3f5b`) |
+| registry | **published**: `industrialforegoingsouls` is on `horizon-mods` main with versions `0.2.7` … `0.2.0` (newest first), kind `native-mod`, source `https://github.com/AdLf0208/industrialforegoingsouls`. `0.2.7` went in with PR #2535 (merged 2026-12-16T11:40:35Z); `0.2.10` and `0.2.9` are on **PR #2698, still OPEN** (`state=OPEN`, `mergedAt=null`, title `Update industrialforegoingsouls 0.2.10`), so neither is on main yet; **0.2.11 is unused** and the submission route is the **Update** route (dispatch-gate exit 0, "OURS on main") |
+| 2026-12-17 | **`0.2.11`: the comparator output** (§1.13) - the pin's `analog_output` cannot resolve a block entity, so the laser base's tick mirrors its tank strength and the block Part reads it back, waking comparators with `NeighbourUpdate::OutputSignal`; phase W reads wire `power 7` and a lit lamp at 675 souls, dark at 0, with `SELFTEST=comparator` inverting it |
+| 2026-12-17 | **`0.2.10`: the Soul Pipe's client particles** (§1.12) — `SoulPipeBlock.animateTick` carried on the pin's `block_animate_tick`: a roll a side at `pipes_particles`, a sculk soul along every axis joined at both ends, the chance from the config file; phase V proves it in game (the pipe's `spawned` counter grows at 1.0 and stands still settled at 0.0) with `SELFTEST=particles` inverting it |
+| 2026-12-17 | **`0.2.9`: the Soul Surge's block states and shapes** (§1.11) — `enabled` and the five connection booleans written from its tick with `ServerHost::set_block_property` (the block entity stays), the jar's multipart models and hand-built shapes carried; phase U reads them back and the `wait` counter witnesses the entity's survival |
+| 2026-12-16 | **`0.2.8`: the screen's drawing asserted** (§1.10) — the tank bar and progress arrow drawn as geometry, the labels through `lang/`, a screenshot counted pixel-exactly in phase S2 with `SELFTEST=gui` inverting it |
+| 2026-12-16 | **`0.2.7`: the port re-cut at `7ec3f5b`** (§1.9) — the retired `0a875da` identity replaced, the three blocked families re-measured on the new surface (still blocked), the whole ladder and the full two-mod e2e run GitHub-hosted, `PASS` + `EXIT:0` with the inverted SELFTEST `EXIT:1` |
 | 2026-11-23 | **`0.2.6`: the Soul Pipe's connection rule asserted in game** (§1.8) — the tag that builds the pipe's shape never named the laser base, so the machine half of upstream's `connectsTo` was not carried; fixed and proven with `ctl block` both ways round |
 | 2026-11-23 | **re-verification of the three blocked families — evidence only, no new version** (§1.7): the comparator and the surge's block-entity and entity branches are still refused by the pin, each measured with the compiler rather than read |
 
@@ -249,7 +254,7 @@ at `bf736d2f` (`config/ConfigSoulLaserBase.java`, `config/ConfigSoulSurge.java`,
 | `BLOCK_ACCELERATION_TICK` | `4` | `min 0` | the surge's random-tick branch | `block_acceleration_tick` |
 | `RANDOM_TICK_ACCELERATION_CHANCE` | `0.03` | `0..=1` | the same branch | `random_tick_acceleration_chance` |
 | `SOUL_AMOUNT_PER_PIPE` | `4` | `min 0` | `SoulNetwork.getMaxSouls` | `soul_per_pipe` |
-| `SOUL_PIPES_PARTICLES` | `0.1` | `0..=1` | `SoulPipeBlock`'s client particles | accepted, unused: the client half is not ported |
+| `SOUL_PIPES_PARTICLES` | `0.1` | `0..=1` | `SoulPipeBlock`'s client particles | `pipes_particles` — the pipe's client animation (§1.12, phase V) |
 
 - **The file is `config/industrialforegoingsouls/config.json`**, a folder of this mod's own, which is
   what the pin lets a mod claim (`ConfigPath::owned_by`). The jar's own file names are Titanium's
@@ -404,6 +409,418 @@ both are a join, and the port draws `soul_network_pipe_side` on either.
 The pre-fix run of the same phase is the red (`e2e-launcher-red-joins.log`, against the **0.2.5**
 export): `FAIL: the pipe's north side next to the soul handler is false, expected true`.
 
+### 1.9 The 0.2.7 slice: the re-cut at `7ec3f5b` (2026-12-16)
+
+The scoped goal at the gate: `notes.md` had no Next slice section (its last section was §9 Files),
+and the campaign pin moved to `7ec3f5b`, so the row this slice carries is the one `AGENTS.md` and
+§1.7 leave open for every port at a new pin: **re-cut the package at the pin and re-check the
+blocked families on the new surface**. The manifest still named the retired `0a875da`, which the
+re-pin rule (`repin-port.sh`) treats as a mandatory re-cut, not a new family.
+
+**The gate (2026-12-16).**
+
+- `python3 var/autopilot/licence-gate.py industrialforegoingsouls` → exit **0**,
+  `MIT status=ported-partial -> dispatchable`.
+- `python3 var/autopilot/dispatch-gate.py industrialforegoingsouls` → exit **0**,
+  `registry -> OURS on main (status=ported-partial): publish an Update, never an Add`.
+- `python3 ports/tools/precheck-mod.py industrialforegoingsouls` → exit **3**
+  (`DO NOT DISPATCH` as a *new* mod: already in the registry, continuation only) - expected for
+  a continuation slice.
+- The registry entry on `main` (`gh api contents/mods/industrialforegoingsouls.toml?ref=main`)
+  listed `0.2.6` … `0.2.0`, kind `native-mod`; **`0.2.7` was unused**, so this was the Update route.
+  `gh pr list --repo horizon-rust/horizon-mods --search "industrialforegoingsouls"` → no open
+  PR of its own (two merged listing PRs only).
+- Author repo: `gh repo view AdLf0208/industrialforegoingsouls` → exists, default branch `main`.
+- Resume-check: every log in `ports/_shared/evidence/industrialforegoingsouls*` was from
+  `0a875da` (2026-11-23); no hosted run existed for this port, so nothing was adopted.
+
+**The re-cut.** `bash ports/tools/repin-port.sh industrialforegoingsouls --bump patch --apply`:
+`horizon-mod.toml` `version` 0.2.6 → **0.2.7** and `[native] horizon` → `7ec3f5b…`, and the
+per-port `.horizon/sdk` was restaged from `ports/_shared/sdk/7ec3f5b` (the two retired SDK
+download caches removed). `Cargo.toml`/`Cargo.lock` were bumped to match. No Rust source changed.
+
+**The blocked families, re-measured on the `7ec3f5b` surface** (the compile-time evidence is the
+permanent one; the greps below are the new pin's):
+
+| family | re-check at `7ec3f5b` | verdict |
+|---|---|---|
+| comparator output | `LevelHost` (`crates/horizon-mod-vocab/src/world/types.rs:1578`) still has `block_entity_data(BlockEntityRef)` as its only block-entity method; `AnalogOutputEvent` (`.../generated/mod_api_generated.rs:12357`) still carries only `dimension, pos, state, face, output`; `BlockEntityRef`'s fields (`.../block/types.rs:279`) are still `pub(crate)` | still `blocked(analog-output-needs-level-entity-lookup)` |
+| surge's block-entity branch | no `tick_block_entity` anywhere in the SDK; `LevelRef::block_tick` is still the block's scheduled tick (`.../generated/mod_api_generated_host.rs:2575`) | still `blocked(no-tick-another-block-entity)` |
+| surge's entity branch | `LivingRef` has only the tick reads `ticks_frozen`/`tick_count` (`mod_api_generated_host.rs:1132`, `:1140`) | still `blocked(no-entity-tick)` |
+| waterlogged interface | no `SimpleWaterlogged` (or equivalent) interface in `crates/horizon-mod-api/src` | still `blocked(no-waterlogged-interface)` |
+
+The pin's new `register_feature_type` is not a hook this port needs. Nothing in the re-check
+lands a new family, so the product of this slice is the re-cut package itself.
+
+**The hosted proof (Tier G primary, manual two-mod adaptation).** `gh-slice.sh route` and both
+dispatches printed `ROUTE_DECISION backend=github kind=full` with
+`ROUTE_RATIONALE=circle token invalid/suspended -> GH (probe /me failed; owner action to restore Circle account/token)`.
+The template's `native-build "$PWD"` refuses this port alone
+(`error: industrialforegoingsouls requires missing mod industrialforegoing (…)`, run 49771238218),
+and `gh-slice.sh prepare` only prepares one mod, so the e2e job's workflow was adapted by hand
+(the pipeline doc's manual template fallback for a custom harness layout): a step stages a bundle
+folder of both mod trees (this port + `AdLf0208/industrialforegoing` main) and `native-build` runs
+on it. `tools/e2e.sh` also carries `tools/e2e-hosted.sh`, which builds that pair itself when a
+hosted export lacks the parent (a safety net; in the final run it detected the parent and
+skipped). Final run **49778998127** on branch head `d220a63` (the compile lines are run
+49776011289's `native-build.log`; the final run reused the same build, `Your mods are built (took
+1 s)`, and its package was the same bytes):
+
+```
+Compiling industrialforegoing (1 of 2)
+Compiling industrialforegoingsouls (2 of 2)
+Your mods are built (took 23 s).
+native-7ec3f5b-89efc706a56f built and selected for its instance.
+EXIT:0                     # native-build
+industrialforegoingsouls 0.2.7 (native-mod, format native-1/7ec3f5b46c…/e59da90…, for 26.3)
+CHECK_EXIT:0
+7ec3f5b  made for
+FITS_EXIT:0
+test result: ok. 60 passed; 0 failed; …      # cargo test, EXIT:0
+EXIT:0                     # cargo fmt --check, and cargo clippy -D warnings
+PASS: …                    # the full scenario, phase A–T
+EXIT:0
+FAIL: selftest: the soul tank is 0, expected anything but 0
+EXIT:1                     # the inverted SELFTEST leg, as required
+```
+
+The e2e ran the complete carried scenario (phases A–N, D2–D3, J, R, S, K–L, P–Q, M2, T) on
+the pair, so every prior headline family is green on the new bytes in the same run. The package
+the workflow built (`124,690 B`, sha `dda30feb…`, the unstripped in-workflow archive) passed
+`check` and `fits`; the **delivered** archive is the stripped one built twice here
+(`122,021 B`, sha `c40d0cfe…348f4`, `CMP-IDENTICAL`, `PACKED-LOCK: 0`), and
+`verify-sdk-package.py` answers `1/1` on it (runtime byte-identical, every packed file the
+tree's, R9 clean).
+
+### 1.10 The 0.2.8 slice: the screen's drawing, asserted (2026-12-16)
+
+The row this slice carries, verbatim from §6:
+
+> | the screen drawing the tank and the bar (`native_screen_draw`) | **drawn, not asserted** - with
+> `--offscreen` there is no pixel to read, and `ctl` does not read a screen's text; the values it draws
+> are the data slots the row above proves |
+
+and the two rows of §7 it closes: the tank bar and progress arrow "drawn with `fill`/`quad`" and the
+"labels are literal English". The "not queued" reason no longer held: the pin's command table says
+`--offscreen` renders without a window and **screenshots still work**, and `ctl screenshot PATH`
+writes the next frame - so the drawing is countable.
+
+**The pin surface (read, not guessed).** `DrawContext` has `fill`, `quad`, `text` and `sprite`
+(`ports/_shared/sdk/7ec3f5b/crates/horizon-mod-vocab/src/host/draw.rs:37-116`); `ClientHost` carries
+`ConfigClientHost::translate(key)` (`.../host/config.rs:250`), so the labels are a lang lookup; the
+screen's origin is `HudBatch::centered_origin`'s truncated integer (`.../hud.rs:2502`).
+
+**The rules, red first.** `runtime::tank_width` and `runtime::progress_width` (integer GUI pixels, a
+zero capacity/bar is an empty bar) as failing tests against `todo!()` before their bodies: **60
+passed, 2 failed** (`not yet implemented: slice 0.2.8`, the 60 carried tests intact;
+`sdk-test-red-0.2.8.log`), then **62 passed, 0 failed**.
+
+**The drawing.** Tank: background 60 x 8 GUI px at `[8, 20]`, the fill `tank_width(souls, capacity,
+60)` wide; progress: shaft 44 x 6 at `[92, 20]` with `progress_width(progress, bar, 44)` filled, a
+fixed `quad` head at `[136, 16]..[147, 23]`; a 4x4 marker at `[168, 6]` (which carries the GUI scale,
+so no count assumes one); the labels through `host.translate(...)` with the English literal as
+fallback, their keys in the generated `lang/en_us.json`.
+
+**The in-game assertion (phase S2, inside the default run).** The tank is frozen there (no lens, no
+pipe), so the port's operator command sets it: at 0 the fill is 0 px; at 675 exactly `30 x 8 GUI px`
+(scale-free `TANK x 16 == 30 x 8 x MARKER`); the two bars' area is `(BG + TANK + PROG) x 16 == 744 x
+MARKER`; the head is drawn; the arrow's shaft drew. `SELFTEST=gui` asserts the half tank and the
+arrow drew **nothing**, and must fail.
+
+**Measured in run 49911698437 (branch head `39a32a6`, the hosted green):**
+
+```
+  an empty tank: tank 0 px, background 6588, marker 144
+  a half tank: tank 2160 px, arrow 1296 px (progress 14..10/16), head 690, marker 144
+```
+
+144 = 16 x 3^2 is the marker of GUI scale 3, and 2160 = 30 x 8 x 9 is exactly the half tank.
+
+**What the first hosted attempts taught (run 49902367196, failed).** Its arrow assertion bounded the
+shaft by a progress read before and one after the shot; both read 8/16 yet the shaft was 38 GUI px -
+a whole 16-tick bar had passed between them, so the interval was unsound. The assertion is now what
+is sound (drew, a whole number of GUI pixels, never past the shaft) and the inversion carries the
+fail-capability. Its frame was read-open too (1280x720 RGBA).
+
+**The red against the 0.2.7 package was not obtained.** The first attempt (run 49892615355: ladder
+SUCCESS, e2e FAILURE) died in the workflow's package step before the e2e ran - its bundle folder sat
+inside the workspace and `cargo horizon-mod build` refused a second `Cargo.toml` (`error: unexpected
+package path: .e2e-bundle/industrialforegoingsouls/Cargo.toml`). The fail-capability recorded here is
+the SELFTEST inversion, run in the same hosted run as the green.
+
+**The hosted green, run 49911698437** (30m 8s, success): ladder `EXIT:0` x3 (`62 passed; 0 failed`),
+the two-mod `native-build` (`Compiling industrialforegoing (1 of 2)` + `Compiling
+industrialforegoingsouls (2 of 2)`, `native-7ec3f5b-89a262146c52`), the in-workflow package build
+(`delivered package built in-workflow: industrialforegoingsouls.hmod (126443 bytes, sha256
+031678945189d299b03d0fc986a0e7821e6fe4b53f97299e5dbeaca426c99805)`), `CHECK_EXIT:0`, `FITS_EXIT:0`,
+the default e2e **`PASS` + `EXIT:0`**, `SELFTEST=1` `FAIL: selftest: the soul tank is 0, expected
+anything but 0` + `EXIT:1`, and `SELFTEST=gui` `EXIT:1` (its step guard would have errored on 0; the
+exact FAIL line is not in the uploaded artifacts because the workflow's upload list lacks
+`e2e-selftest-gui.log`, and the default leg's 2160-px tank fill is the same assertion's positive
+side).
+
+### 1.11 The 0.2.9 slice: the Soul Surge's block states and shapes (2026-12-17)
+
+The row this slice carries, verbatim from §7 as 0.2.8 left it:
+
+> `blocked(no-block-state-write-outside-set-block)` - for a machine that keeps state in its block
+> entity, rewriting its own state recreates it.
+
+**The pin surface (read, not guessed).** `ServerHost::set_block_property(pos, key, value) -> bool`
+(`ports/_shared/sdk/7ec3f5b/crates/horizon-mod-vocab/src/host/block_states.rs:60-69`): it sets a
+property "as a furnace's tick sets its `lit`" with `UPDATE_ALL`, and **"The block entity stays."**
+It is on the host `block_entity_tick` receives (`&mut dyn ServerHost`). The `neighbor_changed` hook
+gets `LevelTicksHost`, which has no write, so a neighbour's change is seen one tick later than
+upstream's `neighborChanged`.
+
+**The jar's surface (re-derived from `SoulSurgeBlock.java` at `bf736d2f`).** Eight properties:
+`facing` (six-way), `enabled` (default true), `top`, `up`, `down`, `east`, `west` (default false) and
+`waterlogged`. `top` is the block in front (the facing side); for a horizontal facing `east`/`west`
+are the facing's clockwise/counter-clockwise sides and `up`/`down` are up/down; for a vertical facing
+`east`/`west` are east/west, `up` is south and `down` north; `enabled = !hasNeighborSignal`. The
+outline and the collision shape are one hand-built union per facing. Its blockstate is a multipart:
+the base model per `enabled` x `facing`, the top connection and four side arms.
+
+**The rule, red first (hosted).** `runtime::surge_connections(facing, Surroundings)` (and
+`SurgeConnections::properties()`) written as four failing tests before their body:
+
+```
+test result: FAILED. 62 passed; 4 failed; ...
+not yet implemented: slice 0.2.9: the surge's connection properties
+```
+
+(`run-49928873886/unit.log`, the hosted red run on branch head `8c901f4`; `EXIT:101`.)
+
+**The glue.** The surge's `block_entity_tick` now writes the five connection properties and
+`enabled` through `set_block_property`, only when a value differs, before the powered early return;
+the block declaration gains the six booleans; `tools/assemble_content.py` carries the jar's multipart
+blockstate and the three models it names (`soul_surge_off`, `soul_surge_top_connection`,
+`soul_network_pipe_side_to_pipe` - `CONTENT OK: 60 files`) and emits the jar's six shape unions as the
+`shapes`/`collision_shapes` state tables (a malformed table is a load error, so the launch validates
+them).
+
+**The in-game assertion (phase U, inside the default run).** The surge is placed at `210 101 -10`
+facing north; the reads are `ctl block`'s exact state strings:
+
+```
+  a fresh surge: industrialforegoingsouls:soul_surge[down=false,east=false,enabled=true,facing=north,top=false,up=false,waterlogged=false,west=false]
+  the connections read back: industrialforegoingsouls:soul_surge[down=false,east=true,enabled=true,facing=north,top=false,up=true,waterlogged=false,west=false]
+  powered: industrialforegoingsouls:soul_surge[down=false,east=false,enabled=false,facing=north,top=false,up=true,waterlogged=false,west=false]
+  Soul Surge at [210, 101, -10]: network 0/4, wait 120/300, facing north, waterlogged false, powered true, t=2863
+  Soul Surge at [210, 101, -10]: network 0/8, wait 120/300, facing north, waterlogged false, powered true, t=2886
+  the wait survived the state write: 120/300
+  Soul Surge at [210, 101, -10]: network 0/8, wait 107/300, facing north, waterlogged false, powered false, t=2912
+  unpowered again: enabled true, the kept wait fell to 107/300
+```
+
+- A pipe in front flips `top` true; `minecraft:stone` in the same place flips it false (the
+  differential).
+- A pipe east (facing north) flips `east`; a pipe above flips `up`.
+- A redstone block east reads `enabled=false` and `east=false`; without it `enabled=true`.
+- `wait 120` is written into the block entity, then a `top` state write runs; the read is still 120.
+  `set_block` would have replaced the entity and its counter would read 0. Unpowered, the same
+  counter falls to 107: it is the same entity, now ticking.
+- `SELFTEST=surge` asserts the counter was dropped by the writes and fails:
+  `FAIL: selftest: the surge's wait is 120, expected 0 after the state writes` + `EXIT:1`.
+
+**The hosted green, run 49933660836** (branch head `9e51674`): ladder `EXIT:0` x3
+(`66 passed; 0 failed`), the two-mod `native-build` (`Compiling industrialforegoing (1 of 2)` +
+`Compiling industrialforegoingsouls (2 of 2)`, `native-7ec3f5b-412bdceafe32`), the in-workflow
+package (132,521 B, sha256 `340920e3…`), `CHECK_EXIT:0`, `FITS_EXIT:0`, the default e2e
+**`PASS` + `EXIT:0`**, `SELFTEST=1` `FAIL: selftest: the soul tank is 0, …` + `EXIT:1`, and
+`SELFTEST=surge` `EXIT:1`.
+
+**The package.** `tools/build-package.sh`: `cargo +1.99.1 horizon-mod build` twice, the SDK lock
+stripped from each - `CMP-IDENTICAL`, sha256
+`54c203842175d33ae05976cf8dc5e46f47f491fe9a90995fdead8581f515a181`, **129,999 B**, 68 entries,
+`PACKED-LOCK: 0`. `verify-sdk-package.py industrialforegoingsouls` -> **1/1** (66 tests; runtime
+byte-identical; every packed file is the tree's; R9 clean; no packed `Cargo.lock`).
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+Visual: screenshots read-open 1 frame(s), sha256 beee11100b67bbc3a825299a96e8a84829dfcfb51c598fc4e6e48d6403cf3c8b, verdict recorded (a valid 1280x720 RGBA frame of the connected surge's arena view; the block-state reads are the assertion's evidence, no pixel-level claim), PNGs deleted
+
+CI: backend=github (ROUTE_DECISION backend=github kind=full); single backend: no other backend tried
+
+### 1.12 The 0.2.10 slice: the Soul Pipe's client particles (2026-12-17)
+
+The row this slice carries, verbatim from §2:
+
+> `SOUL_PIPES_PARTICLES` | `0.1` | `0..=1` | `SoulPipeBlock`'s client particles | accepted, unused: the client half is not ported
+
+**The jar's surface (re-derived from the source at `bf736d2f`).** `SoulPipeBlock.animateTick` is a
+block animate tick, not a block-entity client tick: for each of the six directions, in
+`Direction.values()` order, it reads whether that side and its opposite are joined, draws
+`random.nextDouble()` once per direction (before the join check), and when the roll is
+`<= SOUL_PIPES_PARTICLES` and both sides joined, draws two `nextBoolean()` (true = minus the 0.34
+border) and spawns a `SCULK_SOUL` in the pipe's cross section on that axis, drifting along the
+direction's normal over 12.
+
+**The pin surface (read, not guessed).**
+- `block_animate_tick` is a client hook (`crates/horizon-mod-vocab/src/hooks/block_animate_tick.rs`);
+  `crates/horizon-client/src/game/interface/render_tick.rs` records every picked position only when
+  a mod listens (`listened(HookId::BlockAnimateTick)`) and fires them in pick order after vanilla's
+  animate ticks.
+- `ClientHost::add_particle(&ParticleOptions, at, velocity) -> bool`
+  (`crates/horizon-mod-vocab/src/host/effects.rs:105`), and `Registrar::particle_key(id)`
+  (`src/parts/particles.rs`) requests the vanilla provider; `ClientHost::block_state_string(state)`
+  (`crates/horizon-client/src/game/modding/native_block_states.rs:212`) is the pipe's state as
+  `/setblock` takes it back.
+
+**The rules, red first (hosted).** `Side` (the six sides in `Direction::ALL` order, with
+`opposite`/`normal`), `PipeSides` (`joined`/`both`), `pipe_sides(state)`, `particle_roll(chance,
+roll)` and `particle_offset(side, first, second)` were written as eight failing tests before their
+bodies:
+
+```
+test result: FAILED. 66 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out
+not yet implemented
+```
+
+(`ports/_shared/evidence/github-actions-probes/industrialforegoingsouls/run-49940997095/unit.log`, the
+hosted red run.) Green: **74 passed, 0 failed** (the final run's `unit.log`, copied to
+`sdk-test.log`).
+
+**The glue.** `Hooks::block_animate_tick` (`src/lib.rs`) exits on any state that is not the pipe,
+parses its six sides, takes the chance from the config in force and the `SCULK_SOUL` key resolved in
+`register`, and for each side draws the roll first (`particle_roll`) and spawns through
+`ClientHost::add_particle` when both sides of the axis joined - upstream's draw order exactly.
+
+**The in-game assertion (phase V, inside the default run), and what it cost to make honest.** The
+pipe line is three pipes at `204,101,8` with the middle joined east and west; the player stands at
+`204.5,101,11.5` in the End. The assertion is the pipe's `spawned` counter, a static this port counts
+every accepted `add_particle` in and prints from `/industrialforegoingsouls info` (a harness
+readout, as the command already is). Four hosted attempts measured why each earlier readout was not
+assertable:
+
+1. a screenshot palette count at chance 0.0 found 23 pipe-texture pixels, not particles (the
+   palette was tightened; the count is corroboration only);
+2. `ctl state`'s particle map did **not** record the mod-spawned vanilla particle: the animate hook
+   fired, the state parsed and `add_particle` answered true, while `.particles` stayed empty
+   (runs 49946444797, 49950416658, 49953232779, 49978599133);
+3. the hosted instance's `options.txt` runs Particles at minimal, which keeps only
+   `override_limiter` types and drops `sculk_soul` (it is not one); `ctl options-set particles 0`
+   now asks for all, and the option reads `{"max":2,"min":0,"type":"int","value":0}`;
+4. the chance the *client* runs lags the config write: the server read `0.00` while the client still
+   spawned 10 more in the first 0.0 window (run 49986602723, 85 -> 95). The 0.0 assertion is
+   therefore a settled second window.
+
+**The hosted green, run 49994754439** (`ROUTE_DECISION backend=github kind=full`; the workflow is the
+template plus the two-mod bundle step and the `SELFTEST=particles` step, §1.9's manual adaptation):
+
+```
+== V: the pipe's sculk particles, spawned by the client (0.2.10) ==
+  Soul Pipe at [204, 101, 8]: network 4/12, waterlogged false, particles 0.10, spawned 51, t=2700
+  the client at phase V: {"dimension":"minecraft:the_end","player":[204.5,101.0,11.5],"particles":null}
+  the particles option: {"options":{"particles":{"max":2,"min":0,"type":"int","value":0}}}
+  Soul Pipe at [204, 101, 8]: network 4/12, waterlogged false, particles 1.00, spawned 118, t=2935
+  Soul Pipe at [204, 101, 8]: network 4/12, waterlogged false, particles 0.00, spawned 140, t=3189
+  Soul Pipe at [204, 101, 8]: network 4/12, waterlogged false, particles 0.00, spawned 140, t=3342
+  pipe particles spawned: 54 -> 118 at chance 1.0, then 140 -> 140 settled at 0.0 (the map: 0 -> 0 -> 0)
+  bright sculk-soul palette in the frames: 72 at 1.0, 0 at 0.0
+PASS: …
+EXIT:0
+EXIT:1        # SELFTEST=1
+EXIT:1        # SELFTEST=particles
+```
+
+The default run's PASS line ends "...and the Soul Pipe's client animation makes sculk souls along
+every axis the pipe joins at both ends, the client's own particle counter growing at a chance of
+1.0 and standing still at 0.0". The two inverted legs, verbatim:
+
+```
+FAIL: selftest: the soul tank is 0, expected anything but 0
+FAIL: selftest: the pipe spawned 74 particles at chance 1.0, expected 0
+```
+
+**No against-0.2.9 e2e red was obtained**: the feature did not exist there and the first hosted V run
+was already on the new code; the fail-capability recorded is the `SELFTEST=particles` inversion of
+the green run.
+
+**The Visual line.** Both frames of run 49994754439 came from the `e2e-shots-49994754439` artifact,
+were read-open and then deleted: `particles-on.png` sha256
+`d57cb7422096fa128570409ac895bc47a8fed9639cf43b68d1158ba9ad5a9e18`, `particles-off.png` sha256
+`ecb97e2c2f1d68e67348fd52590c7666a3eaaffaff77ad20d016134c76f2d5da`. Verdict: both are valid
+1280x720 RGBA first-person frames of the pipe line in the dark End arena; the sculk-soul billboards
+are not separately resolvable from the pipe's own teal texels at this scale in a still, so the pixel
+count (72 at 1.0, 0 at 0.0) is corroboration and the `spawned` counter carries the assertion.
+
+Visual: screenshots read-open 2 frame(s), sha256 d57cb7422096fa128570409ac895bc47a8fed9639cf43b68d1158ba9ad5a9e18, ecb97e2c2f1d68e67348fd52590c7666a3eaaffaff77ad20d016134c76f2d5da, verdict recorded, PNGs deleted
+
+CI: backend=github (ROUTE_DECISION backend=github kind=full); single backend: no other backend tried
+
+### 1.13 The 0.2.11 slice: the comparator output, through a mirror (2026-12-17)
+
+The row this slice carries, verbatim from §7 as 0.2.10 left it:
+
+> `blocked(analog-output-needs-level-entity-lookup)` - `BlockPart::analog_output` gets
+> `&dyn LevelHost` and an event with `pos`/`dimension` only; the only block-entity read on
+> `LevelHost` takes an already-resolved `BlockEntityRef`, the lookup (`block_entity(LevelRef, pos)`)
+> lives on `Host`, `LevelRef` has none, and the handle cannot be built.
+
+**The jar's rule** is already in `runtime.rs`: `SoulLaserBaseBlock.getAnalogOutputSignal` is
+`floor(15 × souls / 1350)` and `hasAnalogOutputSignal` is true (`FINDINGS.md`); the formula and its
+test (`LaserBase::analog_output`, `the_analog_output_scales_the_tank_to_fifteen`: 0 → 0, 675 → 7,
+1,349 → 14, 1,350 → 15) stay the port's rule.
+
+**The pin surface, re-probed at `7ec3f5b`.** The hook is `fn analog_output(&self, level: &dyn
+LevelHost, event: &mut AnalogOutputEvent)`; the event carries `dimension, pos, state, face,
+output` only (`ports/_shared/sdk/7ec3f5b/crates/horizon-mod-vocab/generated/mod_api_generated.rs:12357`),
+`LevelHost`'s only block-entity method is `block_entity_data(BlockEntityRef)`
+(`.../src/world/types.rs:1581`), `BlockEntityRef`'s fields are `pub(crate)` (`.../src/block/types.rs:279-283`),
+and `block_entity_at` exists only on the test `FakeLevel` (`.../src/testing/level.rs:74`). The compiler
+probe on the test branch (a temporary `src/probe_blocked.rs`, run 33) records both refusals:
+`E0599` for `LevelHost::block_entity_at`, `E0451` for the handle's fields.
+
+**The route that exists is a mirror, not a lookup.** `actuallyadditions` 0.2.15 (2026-11-24) closed
+the same family this way and proved it in game: its machine tick publishes the comparator strength
+into a static map keyed by level id and position, the `analog_output` Part reads it back, and a
+change calls `LevelRef::update_neighbors(host, pos, state, NeighbourUpdate::OutputSignal)` so the
+comparators beside it re-read (`ports/actuallyadditions/src/support.rs`, its notes slice 14). This
+port does the same: `runtime::AnalogMirror` (publish → did it change?, read clamped to 0..=15,
+clear), the `ANALOG` static in `lib.rs` with `with_analog`/`publish_analog`, the publish at the end
+of the laser base's tick, `has_analog_output`/`analog_output` on the `Laser` `BlockPart`, and
+`world_lifecycle` clearing the mirror when a world opens or closes. The value is at most one tick
+old (§3 item 11).
+
+**The rules, red first (hosted).** Five `AnalogMirror` tests were written before their bodies
+(`an_unpublished_machine_reads_zero`, `a_published_strength_reads_back_at_its_own_position_only`,
+`an_unchanged_strength_is_not_republished`, `a_strength_outside_the_wire_range_is_clamped`,
+`a_closed_world_leaves_no_strength_behind`), run hosted against `todo!()` bodies: `test result: FAILED. 74 passed; 5 failed; …`, each failure `not yet implemented: slice 0.2.11:
+the comparator mirror` (`ports/_shared/evidence/github-actions-probes/industrialforegoingsouls/run-50013421164/unit.log`,
+the hosted red run on branch head `2fecd2b`; the same run's first step had already recorded the
+handle probe's `E0451` - the probe's second route, `fields level, position and generation of struct
+BlockEntityRef are private`, appears only when the `block_entity_at` error is not in the same
+compilation, as on 2026-11-23).
+
+**The in-game assertion (phase W, inside the default run).** Base at `190 101 -10`, a comparator at
+`-9` facing north (a diode's `facing` is its input side, the pin's own test says so), a redstone
+wire at `-8` and a lamp at `-7`. The wire's own `power` is the exact strength: ```
+== W: the laser base drives a comparator: the tank on the wire (0.2.11) ==
+  the rig: minecraft:comparator[facing=north,mode=compare,powered=false] | minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none] | minecraft:redstone_lamp[lit=false]
+  an empty base: the comparator reads nothing, the wire 0, the lamp dark
+  Soul Laser Base at [190, 101, -10]: souls 675/1350, progress 18/20, lens none, augments efficiency 1.00, menu [675, 18, 20], warden none, t=6152
+  at 675 souls: the wire reads 7, the comparator is powered, the lamp is lit
+  drained: the wire 0, the lamp dark again (the mirror follows the tank)
+```
+(`ports/_shared/evidence/github-actions-probes/industrialforegoingsouls/run-50014724234/e2e-human.log`;
+the lamp is asserted by its own `lit` property, the pin's name for it.) `SELFTEST=comparator` asserts
+no signal at 675 and must fail: `FAIL: selftest: the wire at 675 souls reads power 7, expected 0` +
+`EXIT:1` (run 50014724234's e2e-selftest-comparator.log). The default leg is `PASS` + `EXIT:0`, and
+`SELFTEST=1` is `FAIL: selftest: the soul tank is 0, expected anything but 0` + `EXIT:1`.
+
+**The package.** `tools/build-package.sh`: `cargo +1.99.1 horizon-mod build` twice, the SDK lock
+stripped from each - `CMP-IDENTICAL`, sha256
+`6178010e180bbc683902e550c23fdf1113863c6c0c50e717a12da2fb48347349`, **137,002 B**, 68 entries,
+`PACKED-LOCK: 0`. `verify-sdk-package.py industrialforegoingsouls` -> **1/1** (79 tests; runtime
+byte-identical; every packed file is the tree's; R9 clean; no packed `Cargo.lock`).
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+Visual: screenshots read-open 1 frame(s), sha256 ddebb7e137aa466aff0075e1daf805978d371558a75a1b1624d612bebe21e25d, verdict recorded (a valid 1280x720 RGBA frame of the comparator rig in the dark End arena; the comparator, wire and lamp are not pixel-resolvable in a still at that scale, so the block-state reads carry the assertion and the frame is the visual corroboration), PNGs deleted
+
+CI: backend=github (ROUTE_DECISION backend=github kind=full); single backend: no other backend tried
+
 ## 2. The family table (from the jar, before any code)
 
 147 entries, 329,233 B: three blocks, no items of its own, one client GUI addon, three recipes, three
@@ -412,8 +829,8 @@ loot tables, five tags.
 | family | jar evidence | row |
 |---|---|---|
 | `soul_laser_base` block + BE (bar, warden harvest, 1,350 tank, catalyst slot) | `block/SoulLaserBaseBlock.java`, `block/tile/SoulLaserBaseBlockEntity.java` | **ported and tested** (phases A–D) |
-| `soul_network_pipe` block + BE + Titanium `SoulNetwork` | `block/SoulPipeBlock.java`, `block/tile/SoulPipeBlockEntity.java`, `block_network/*` | **ported and tested** (phase E; the shape and joins are phase J) |
-| `soul_surge` block + BE (300-tick soul, random ticks, redstone) | `block/SoulSurgeBlock.java`, `block/tile/SoulSurgeBlockEntity.java` | **ported and tested** (phases F–H), with the two gaps below |
+| `soul_network_pipe` block + BE + Titanium `SoulNetwork` | `block/SoulPipeBlock.java`, `block/tile/SoulPipeBlockEntity.java`, `block_network/*` | **ported and tested** (phase E; the shape and joins are phase J, the client particles phase V) |
+| `soul_surge` block + BE (300-tick soul, random ticks, redstone) | `block/SoulSurgeBlock.java`, `block/tile/SoulSurgeBlockEntity.java` | **ported and tested** (phases F–H, U), with the two gaps below |
 | 3 shaped recipes | `data/*/recipe/{soul_laser_base,soul_network_pipe,soul_surge}.json` | **ported and crafted in game** (phase K) |
 | 3 loot tables + `mineable/pickaxe` | `loot_table/blocks/*.json`, `tags/block/mineable/pickaxe.json` | **ported and broken for drops** (phase L) |
 | `industrialforegoingsouls:cant_accelerate`, `c:tick_acceleration_disallowed` | `tags/block/*.json` | **ported and read by the tick** (the surge is in both) |
@@ -422,9 +839,9 @@ loot tables, five tags.
 | the machine's GUI (Titanium's screen: catalysts, augments, progress) | `SoulLaserBaseScreen` is the **parent's**; the jar ships no GUI texture | **ported and tested** (phase S): a menu type of this package, 3 slots + 3 data slots, and a screen that draws the tank and the bar |
 | recipe advancements ×3 | `advancement/recipes/misc/*.json` | **ported** (the jar's, `neoforge:conditions` dropped) |
 | `SculkSoulTankScreenAddon` (client) | `client/SculkSoulTankScreenAddon.java` | **not ported** — it draws on the parent's Sculk Soul Tank GUI, which the parent port does not ship; there is no screen to add to |
-| comparator output (`getAnalogOutputSignal`) | `block/SoulLaserBaseBlock.java:31-39` | **blocked(`analog-output-needs-block-entity-read`)** — the `analog_output` hook is given `&dyn LevelHost`, which has no way to resolve a block entity by position. Formula and test (`LaserBase::analog_output`) are in `runtime.rs`, ready for the hook |
-| the surge's block-entity branch (×4 ticks of a machine in front) | `SoulSurgeBlockEntity.java:60-70` | **blocked(`no-tick-another-block-entity`)** — `block_entity_tick` ticks the owning entity only |
-| the surge's entity branch (×4 ticks of `LivingEntity`) | `SoulSurgeBlockEntity.java:78-90` | **blocked(`no-entity-tick`)** — no helper ticks an entity |
+| comparator output (`getAnalogOutputSignal`) | `block/SoulLaserBaseBlock.java:31-39` | **ported and tested** (phase W): the pin's `analog_output` hook is handed a `LevelHost` that cannot resolve a block entity, so the machine's tick publishes its strength into a mirror and the block Part reads it back (§1.13) - 675 souls reads wire `power 7` and lights the lamp, an empty base reads 0 |
+| the surge's block-entity branch (×4 ticks of a machine in front) | `SoulSurgeBlockEntity.java:60-70` | **blocked(`no-tick-another-block-entity`)** — `block_entity_tick` ticks the owning entity only (re-checked at `7ec3f5b`: still blocked, §1.9) |
+| the surge's entity branch (×4 ticks of `LivingEntity`) | `SoulSurgeBlockEntity.java:78-90` | **blocked(`no-entity-tick`)** — no helper ticks an entity (re-checked at `7ec3f5b`: still blocked, §1.9) |
 | config: twelve settings in two Titanium files (`ConfigSoulLaserBase`, `ConfigSoulSurge`, `IFSoulsMachines`, `IFSoulsClient`) | `config/*.java` | **ported and tested** (phase T): the game writes the twelve-key template when the file is missing, and a tuned file read before the launch changes the tank (500), the operation (5 souls) and leaves the keys it does not name at the default |
 | waterlogging on the pipe and the surge | `SimpleWaterloggedBlock` | **ported and tested** (phase R): the `waterlogged` state on both, the engine's water fluid state, a water bucket fills it and an empty bucket drains it; the interface itself (a flowing fluid, a dispenser, placement into water) stays `blocked(no-waterlogged-interface)` |
 
@@ -454,12 +871,12 @@ Each of these is a decision the pin forced; none of them fakes a rule.
    empties (or the first free slot), and a full inventory refuses the click rather than voiding it
    (`runtime::replacement_slot`). Upstream's `SidedInventoryComponent` is `FaceMode.NONE`, and this
    port's container declares no reachable face either, so a hopper touches nothing.
-4. **The surge's `enabled` and connection states are not declared.** A block state cannot be
-   rewritten from a tick or a `neighbor_changed` (`LevelTicksHost` has no write) without
-   `LevelRef::set_block`, which recreates the block entity and would drop the surge's counter. So the
-   tick asks `level.has_neighbor_signal` directly — the same rule `neighborChanged` applies one step
-   later — and the surge draws as its model on a full-cube shape (no `soul_surge_off`, no connection
-   arms).
+4. **The surge's `enabled` and connection states are written by its tick, one tick after upstream's
+   `neighborChanged`.** The pin has `ServerHost::set_block_property` (on the host
+   `block_entity_tick` receives; its doc: "The block entity stays"), so the seven booleans are real
+   block states and the jar's multipart models and hand-built shapes are carried. But the
+   `neighbor_changed` hook's `LevelTicksHost` has no write, so a neighbour's change is seen on the
+   next tick instead of inside the hook.
 5. **The pipe's three-value connection enum becomes the engine's pipe template.** 26.3 builds a
    pipe's shape and joins it on placement and every neighbour change for a
    `minecraft:chorus_plant` template with `connects_to`; the jar's `none|block|pipe` collapses to one
@@ -507,6 +924,13 @@ Each of these is a decision the pin forced; none of them fakes a rule.
     bucket written into the held slot from a click (measured, §1.4) — so it takes the first free
     slot, and a full inventory refuses the drain. A flowing fluid and a dispenser do not waterlog
     the block (§7).
+11. **The comparator reads a tick-maintained mirror.** The pin's `analog_output` hook gets a
+    `LevelHost` that cannot resolve a block entity by position, so the laser base's tick publishes
+    its strength into a static mirror keyed by level id and position (§1.13) and the block Part
+    reads it back; a change calls `update_neighbors(OutputSignal)` so the comparators beside it
+    re-read. The value is at most one tick old where the jar reads the block entity synchronously,
+    and a comparator queried before the machine's first tick reads 0. The `actuallyadditions`
+    0.2.15 precedent is the same design, proved in game at an earlier pin.
 
 ### Upstream defects fixed
 
@@ -1051,13 +1475,14 @@ Ore Laser Base at [200, 101, 6]: progress 0/100, depth 0, biome minecraft:deep_d
 | 20-tick bar, warden harvest, 2 souls an operation, 1,350 tank | **tested** — phase C: 4 operations = 16 damage = 8 souls, `souls == 2 × operations` |
 | the lens gate (blue only, none without) | **tested** — phases B and D, the differential above |
 | the 1,350 cap | **tested** — `the_tank_stops_at_1350` (unit) |
-| the comparator output | **blocked(`analog-output-needs-level-entity-lookup`)** — formula unit-tested; re-verified 2026-11-23 with the compiler: the hook gets no level or entity handle, `LevelHost` reads data only from a handle, and a handle cannot be built (§1.7) |
+| the comparator output | **tested** - phase W: base -> comparator -> redstone wire -> lamp; an empty base reads wire `power 0`, the comparator unpowered and the lamp dark; 675 souls reads `power 7` (the formula's half tank), `powered` and `lit`; a drained base returns all three to 0/false/false; `SELFTEST=comparator` asserts no signal at 675 and fails. Unit: `the_analog_output_scales_the_tank_to_fifteen` and the five `AnalogMirror` tests |
 | pipe network 4 a pipe, 4-pull from the machine | **tested** — phase E: 50 → 46 with one pipe (4/4), 46 → 42 with two (8/8); the walk is set-based, bounded and once a tick (`a_two_hundred_pipe_line_is_walked_once_a_tick`, `a_network_walk_stops_at_the_budget`, `a_cached_component_keeps_the_ticks_transfer`) |
 | the pipe's shape and joins | **tested** — phase J: one pipe reads `[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]` with a pipe east and `minecraft:stone` north, then `north=true` once the laser base replaces the stone (the differential and the join are the same side), with `down` the arena's stone floor staying `false`; the base's own state is its id (no pipe property); a pipe **placed** beside an existing base and one beside a **surge** join too; `SELFTEST=joins` asserts `north=false` and fails. Red against 0.2.5: `the pipe's north side next to the soul handler is false, expected true` |
 | surge placement (`state_for_placement` → `facing` from the clicked face) | **tested** — phase F: a top-face placement reads `facing=up` |
 | surge spends one soul for 300 ticks | **tested** — phase G: network 3 → 2, `wait` 293 → 0 over 1,200 ticks |
 | surge random-ticks the block it is mounted on | **tested** — phase G: wheat age 7 with `random_tick_speed 0`, control 0 (1,200-tick window, so a 3 % roll cannot miss) |
 | surge disabled while powered | **tested** — phase H: `powered true`, `wait` frozen, then false again |
+| the surge's `enabled`/connection states and shapes | **tested** - phase U: a fresh surge reads `enabled=true` with every connection false; a pipe in front flips `top` true and stone there false; a pipe east (facing north) flips `east`, a pipe above flips `up`; a redstone block east reads `enabled=false` and `east=false`; a `wait 120` written before a `top` state write still reads 120 after it, and the counter falls to 107 once unpowered - the block entity survived the writes. `SELFTEST=surge` asserts it was dropped and fails (`FAIL: selftest: the surge's wait is 120, expected 0 after the state writes`). The six shapes are the jar's boxes in the declaration's `shapes`/`collision_shapes` tables, validated at load |
 | the three recipes | **tested** — phase K: ids and counts (8 pipes), ingredients consumed, grid empty; a vanilla stand-in grid crafts nothing |
 | loot tables | **tested** — phase L: each block breaks in survival and drops itself |
 | tags (`cant_accelerate`, `c:tick_acceleration_disallowed`, `mineable/pickaxe`, `soul_connects`, `c:stones`) | **tested** as they are consumed (the surge's own block is in both cant-accelerate tags, the recipes use `c:stones`, the pickaxe tag is what the survival break needs) |
@@ -1069,7 +1494,7 @@ Ore Laser Base at [200, 101, 6]: progress 0/100, depth 0, biome minecraft:deep_d
 | the laser base's menu (`industrialforegoingsouls:soul_laser_base`) | **tested** — phase S: a plain right-click opens it, `ctl screen` lists **3** container slots (300 catalyst, 301/302 augments) with the tier-2 addon in 301; the lens goes in through slot 300 and the machine harvests (`souls 44 → 50`, warden 500 → 484); a vanilla barrel beside it opens 27 chest slots (the differential); `SELFTEST=screen` asserts the base opens **no** menu and fails against this package |
 | the menu's data slots `[souls, progress, bar]` | **tested** — phase S: `/industrialforegoingsouls info` prints the block entity's `data` as `menu [...]`, and after 40 ticks the tank in it grew with the tank the same line reads (`menu [50, 2, 16]`), the bar in it is the bar (`16`), and the progress is inside it. `ctl` has no data-slot field (`botanypots` records the same), so the assertion is the server's own data array — the exact values the menu syncs |
 | `menu_slot_rules` (API 130): the catalyst takes only the blue lens, an augment slot one efficiency addon | **tested** — phase S: a tier-1 efficiency addon clicked into the occupied 301 and the empty 302 is refused by both (301 keeps the tier-2, 302 stays empty, the tier-1 stays on the cursor); unit: `the_catalyst_slot_takes_only_the_blue_lens`, `a_second_efficiency_addon_is_refused_by_either_augment_slot`, `a_speed_addon_is_refused` |
-| the screen drawing the tank and the bar (`native_screen_draw`) | **drawn, not asserted** — with `--offscreen` there is no pixel to read, and `ctl` does not read a screen's text; the values it draws are the data slots the row above proves, and the layout is the `Screen` the hook returns (3 slots, no hidden one) |
+| the screen drawing the tank and the bar (`native_screen_draw`) | **tested** - phase S2: a screenshot of the open menu is counted by colour (`tools/parse_gui.py`), a 4x4 marker carrying the GUI scale so no count assumes one; an empty tank draws 0 fill pixels, a 675-soul tank exactly 30 x 8 GUI px, both bars' whole area is `744 x marker/16`, the arrow's shaft drew and its head is drawn; `SELFTEST=gui` asserts the half tank and the arrow drew nothing and fails. The two counters and the translated labels are the rest of the same screen |
 | a second catalyst lens replacing the seated one | **tested** — phase Q: the machine keeps one lens and the first comes back to the inventory (`held 1`); `SELFTEST=replace` fails on the returned lens |
 | `laser_drill_ore/echo_shard` + the `deep_dark` biome tag | **tested** — phase M2: the parent's ore laser base reads `11/11` recipes, resolves `industrialforegoingsouls:laser_drill_ore/echo_shard` only in `minecraft:deep_dark` at depth 0, and one completed bar yields `minecraft:echo_shard x1` for 1,000 FE |
 | the recipe advancement | **carried** — the jar's own, loaded without error (the launch's load-error count is 0) |
@@ -1077,15 +1502,11 @@ Ore Laser Base at [200, 101, 6]: progress 0/100, depth 0, biome minecraft:deep_d
 | Sculk Soul Tank screen addon | **not ported** — parent GUI |
 | surge BE / entity branches | **blocked** — `no-tick-another-block-entity`, `no-entity-tick`; re-verified 2026-11-23 with the compiler (§1.7): `block_entity_tick` is a hook for this mod's own entity, `LevelRef::block_tick` runs the *block's* `BlockState.tick` (not a machine's ticker), and no handle ticks an entity |
 | the config file (`config/industrialforegoingsouls/config.json`) | **tested** — phase T: the game writes the twelve-key template with the jar's defaults (`soul_storage 1350`, `souls_per_operation 2`); a tuned file `{"soul_storage": 500, "souls_per_operation": 5}` written **before** a second launch makes the same machine read `souls 0/500`, clamp a seeded 900 to `500/500`, keep the unnamed `max_progress` at 20, carry 500 in the menu's data slot, and store **5** souls in the first operation, where the untuned first launch stored 2 and capped at 1,350; `SELFTEST=config` asserts 1,350/2 on that tuned file and fails. Unit: `no_config_file_is_the_jars_defaults`, `the_config_file_reads_every_key`, `the_minimums_the_jar_declares_are_enforced`, `a_value_outside_its_range_is_clamped_not_refused`, `a_partial_or_broken_file_keeps_the_defaults`, `unknown_keys_are_ignored_and_both_spellings_are_read`, `the_written_file_parses_back_and_names_every_key`, and the five tuned-rule tests |
-| the two acceleration-branch keys (`acceleration_tick`, `entities_acceleration_tick`) and the client particle key | **accepted, not used** — the branches are `blocked(no-tick-another-block-entity)` / `blocked(no-entity-tick)` and the client half is not ported; the keys stay in the file so the surface matches the jar |
+| the two acceleration-branch keys (`acceleration_tick`, `entities_acceleration_tick`) | **accepted, not used** — the branches are `blocked(no-tick-another-block-entity)` / `blocked(no-entity-tick)`; the keys stay in the file so the surface matches the jar |
+| the pipe's client particles (`SoulPipeBlock.animateTick`, `SOUL_PIPES_PARTICLES` → `pipes_particles`) | **tested** — phase V: three joined pipes at chance 1.0 grew the pipe's `spawned` counter 54 → 118 while the chance 0.0 window settled at 140 → 140; the frames' bright sculk-soul palette counted 72 at 1.0 and 0 at 0.0; `SELFTEST=particles` asserts no growth and fails (`FAIL: selftest: the pipe spawned 74 particles at chance 1.0, expected 0`). Unit: `the_pipes_state_parses_its_six_sides`, `a_side_the_state_omits_is_not_joined`, `a_particle_draws_only_when_both_sides_of_its_axis_are_joined`, `the_chance_is_a_less_or_equal`, the three offset tests and `every_side_has_its_opposite_and_its_normal` |
 
 ## 7. Gaps (issue-shaped, for the ledger)
 
-- `blocked(analog-output-needs-level-entity-lookup)` — `BlockPart::analog_output` gets
-  `&dyn LevelHost` and an event with `pos`/`dimension` only; the only block-entity read on
-  `LevelHost` takes an already-resolved `BlockEntityRef`, the lookup (`block_entity(LevelRef, pos)`)
-  lives on `Host`, `LevelRef` has none, and the handle cannot be built. Re-verified 2026-11-23 with
-  the compiler (`E0599` + `E0451`, §1.7). (0.2.5 spelled this `analog-output-needs-block-entity-read`.)
 - `blocked(no-tick-another-block-entity)` — the surge's headline use (accelerating a machine) has no
   helper; `block_entity_tick` ticks only its own entity, and `LevelRef::block_tick` runs the block's
   `BlockState.tick`, not a block entity's ticker (re-verified 2026-11-23: `E0599`
@@ -1094,8 +1515,6 @@ Ore Laser Base at [200, 101, 6]: progress 0/100, depth 0, biome minecraft:deep_d
   `LevelRef` has no tick-entity (re-verified 2026-11-23: `E0599` `tick` on `LivingRef`, §1.7).
 - `blocked(no-mod-capability)` — the pipe cannot see a soul handler in another mod; the four
   `block_entity` read APIs are the whole surface.
-- `blocked(no-block-state-write-outside-set-block)` — for a machine that keeps state in its block
-  entity, rewriting its own state recreates it.
 - `blocked(no-waterlogged-interface)` — a content block's interface set is its template's, so a block
   of this package cannot answer `instanceof SimpleWaterloggedBlock`: a **flowing fluid** next to the
   pipe does not fill it and a **dispenser** does not either (both ask the interface). The state, the
@@ -1118,6 +1537,11 @@ Ore Laser Base at [200, 101, 6]: progress 0/100, depth 0, biome minecraft:deep_d
   the refusal: the slot empties and the two stacks end up on the player's cursor (§1.5). Nothing is
   voided, and a *different* item is refused as the rule says. Issue shape: "a refused placement
   (`may_place == false`) refuses the same-item top-up too".
+- **`ctl state`'s particle map does not record a mod-spawned vanilla particle.** In four hosted runs
+  of phase V the animate hook fired and `ClientHost::add_particle` answered true, while
+  `.particles` (`ParticleEngine.made()`) stayed empty; the port's own `spawned` counter in the pipe's
+  info line is what the e2e asserts (§1.12). Issue shape: "the control client's particle census
+  includes the particles a native mod submits".
 
 Closed by 0.2.1: ~~`blocked(missing-parent-recipe-type: industrialforegoing:laser_drill_ore)`~~ — the
 parent's 0.2.7 registers the type and this package now carries its own recipe for it.
@@ -1144,20 +1568,27 @@ and a menu type of its own, opened by a plain right-click, with a screen that dr
 bar and data slots that carry them (phase S). The container also gave the machine a real inventory,
 which moved the carried contents to the stash/`carried` payload described in §1.5.
 
+Closed by 0.2.9: ~~`blocked(no-block-state-write-outside-set-block)`~~ - `ServerHost::set_block_property`
+rewrites a property and keeps the block entity, so the surge's `enabled` and connection booleans are
+real states written by its own tick (§1.11).
+
+Closed by 0.2.10: ~~the Soul Pipe's client half is not ported~~ - `block_animate_tick` spawns the
+jar's sculk souls through `ClientHost::add_particle` at the chance the config names, proven in game
+by phase V (§1.12).
+
+Closed by 0.2.11: ~~`blocked(analog-output-needs-level-entity-lookup)`~~ - the hook-level lookup is
+still absent (`LevelHost` has no block-entity-by-position read and `BlockEntityRef`'s fields are
+private, re-probed with the compiler), but the family lands through a tick-maintained mirror the
+Part reads, woken with `NeighbourUpdate::OutputSignal` (§1.13, phase W). The mirror's one-tick age
+is the remaining deviation (§3 item 11).
+
 Still open:
 
-- **The screen has no texture and no arrow.** The parent's Titanium screen and its GUI texture are
-  not this package's, and the jar carries none; the tank and the bar are printed as
-  `souls / <tank>` and `progress / bar` over the engine's plain panel. A faithful redraw needs the
-  parent's texture (a cross-package asset dependency this pin does not express).
-- **The screen's tank bar and progress arrow, drawn with `fill`/`quad`, is a named gap and is not
-  queued.** With `--offscreen` there is no pixel to read and `ctl` reads no screen text, so a bar
-  drawn as geometry would have no strict headless assertion — the numbers it would draw are already
-  asserted through the menu's data slots (phase S and phase T). It stays open until the harness can
-  read a screen's shapes, not because the drawing is unknown.
-- **The screen's labels are literal English.** `screen_draw` prints "catalyst", "augments" and the
-  two counters without a translation key, so they are not in `lang/` (the title and "Inventory" are
-  the engine's and are).
+- **The screen has no texture.** The parent's Titanium screen and its GUI texture are not this
+  package's, and the jar carries none; the tank bar, the arrow and the labels draw over the
+  engine's plain panel. A faithful redraw needs the parent's texture (a cross-package asset
+  dependency this pin does not express). The two counters are still plain text (the labels are
+  `lang/` keys now).
 
 ## 8. The ladder (evidence index)
 
@@ -1278,11 +1709,116 @@ The **0.2.6** rows (the pipe's connection rule):
 | control + selftest | `GAME=$CONTROL_GAME`, `SELFTEST=1`, **`joins`** | `FAIL` + `EXIT:1` each, at the intended assertion | `…/e2e-launcher-control.log`, `…-selftest.log`, `…-selftest-joins.log` |
 | log gate | `python3 ports/tools/check-e2e-logs.py industrialforegoingsouls-e2e --strict` | `logs=20 ok=20 missing-exit=0 bad-exit=0` | — |
 
+The **0.2.7** rows (the `7ec3f5b` re-cut, GitHub-hosted; run 49778998127 on branch head `d220a63`):
+
+| step | command | result | log |
+|---|---|---|---|
+| gate | `licence-gate.py` / `dispatch-gate.py` / `precheck-mod.py` | `0` / `0` / `3` (continuation only), §1.9 | — |
+| route | `gh-slice.sh route … --kind full` + the dispatch's own line | `ROUTE_DECISION backend=github kind=full`, Circle token suspended | `github-actions-probes/industrialforegoingsouls/run-49778998127/route-decision.txt` |
+| tests | `cargo test` (hosted ladder) | **60 passed, 0 failed**, `EXIT:0` | `industrialforegoingsouls/sdk-test.log` |
+| format | `cargo fmt --check` (hosted) | `EXIT:0` | `industrialforegoingsouls/sdk-fmt.log` |
+| lints | `cargo clippy --all-targets -- -D warnings` (hosted) | `EXIT:0`, **0** warnings | `industrialforegoingsouls/sdk-clippy.log` |
+| launcher build | the adapted workflow: bundle of both mod trees → `native-build` | `Compiling industrialforegoing (1 of 2)`, **`Compiling industrialforegoingsouls (2 of 2)`** (run 49776011289), `native-7ec3f5b-89efc706a56f built and selected`, reused in the final run (`took 1 s`), `EXIT:0` | `…/run-49776011289/native-build.log`, `…/run-49778998127/native-build.log` |
+| package (hosted) | the workflow's package step (`cargo horizon-mod build`, unstripped) | `Built ./target/horizon-mod/industrialforegoingsouls.hmod`, `EXIT:0` | `…/run-49778998127/package-build.log` |
+| check | `cargo horizon-mod check industrialforegoingsouls.hmod` (in the e2e job) | `industrialforegoingsouls 0.2.7 (native-mod, format native-1/7ec3f5b46c…/e59da90…, for 26.3)`, `CHECK_EXIT:0` | `industrialforegoingsouls/sdk-check.log` |
+| fits (pin) | `… fits … --build 7ec3f5b` | `7ec3f5b  made for`, `FITS_EXIT:0` | `industrialforegoingsouls/sdk-fits.log` |
+| package (delivered) | `tools/build-package.sh`: `cargo +1.99.1 horizon-mod build` x2, the lock stripped from each | `CMP-IDENTICAL`, sha256 `c40d0cfe…348f4`, **122,021 B**, **65** entries, `PACKED-LOCK: 0` | quote in §1.9 |
+| package gate | `python3 ports/tools/verify-sdk-package.py industrialforegoingsouls` | **1/1** (60 tests; runtime byte-identical; every packed file the tree's; R9 clean; no packed `Cargo.lock`) | — |
+| in-game | `tools/e2e.sh` in the hosted two-mod export (A–N, D2–D3, J, R, S, K–L, P–Q, M2, T) | **`PASS` + `EXIT:0`** | `…-e2e/e2e-hosted-7ec3f5b.log` |
+| selftest | `SELFTEST=1` in the same workflow | `FAIL: selftest: the soul tank is 0, expected anything but 0` + `EXIT:1` | `…-e2e/e2e-hosted-7ec3f5b-selftest.log` |
+| log gate | `check-e2e-logs.py industrialforegoingsouls-e2e --strict` | `logs=22 ok=22 missing-exit=0 bad-exit=0` | — |
+
+The check/fits and package lines are the workflow's own; the campaign template has no separate
+`build x2/check/fits/verify` ladder job, so they run inside the e2e job (the package step) and
+are quoted from its transcript. The workflow on the test branch is the template plus one staged
+bundle step (the manual template fallback, §1.9); the port's own bytes carry the harness.
+
+The **0.2.8** rows (the screen's drawing; GitHub-hosted, run 49911698437 on branch head `39a32a6`):
+
+| step | command | result | log |
+|---|---|---|---|
+| red (width rules) | `cargo test`, `tank_width`/`progress_width` at `todo!()` | **60 passed, 2 failed** (`not yet implemented: slice 0.2.8`) | `industrialforegoingsouls/sdk-test-red-0.2.8.log` |
+| tests | `cargo test --locked --offline` (hosted ladder) | **62 passed, 0 failed**, `EXIT:0` | `industrialforegoingsouls/sdk-test.log` |
+| format | `cargo fmt --check` (hosted) | `EXIT:0` | `industrialforegoingsouls/sdk-fmt.log` |
+| lints | `cargo clippy --all-targets -- -D warnings` (hosted) | `EXIT:0`, 0 warnings | `industrialforegoingsouls/sdk-clippy.log` |
+| launcher build | the two-mod bundle outside the workspace → `native-build` | `Compiling industrialforegoing (1 of 2)`, `Compiling industrialforegoingsouls (2 of 2)`, `native-7ec3f5b-89a262146c52 built and selected` | `github-actions-probes/industrialforegoingsouls/run-49911698437/native-build.log` |
+| package (hosted) | the workflow's package step | `delivered package built in-workflow: industrialforegoingsouls.hmod (126443 bytes, sha256 031678945189d299b03d0fc986a0e7821e6fe4b53f97299e5dbeaca426c99805)` | `…/run-49911698437/package-build.log` |
+| check | `cargo horizon-mod check` (in the e2e job) | `CHECK_EXIT:0` | `…/run-49911698437/verdict.txt` |
+| fits (pin) | `… fits … --build 7ec3f5b` | `FITS_EXIT:0` | `…/run-49911698437/verdict.txt` |
+| package (delivered) | `tools/build-package.sh`: `cargo +1.99.1 horizon-mod build` x2, the lock stripped from each | `CMP-IDENTICAL`, sha256 `4e73ed12b0cf0db8c2b8fe20f41ad0f72d9ee33873449a6771257e54066e29cf`, **123,772 B**, 65 entries, `PACKED-LOCK: 0` | `sdk-build-0.2.8.log` |
+| package gate | `python3 ports/tools/verify-sdk-package.py industrialforegoingsouls` | **1/1** (62 tests; runtime byte-identical; every packed file the tree's; R9 clean; no packed `Cargo.lock`) | — |
+| in-game | `tools/e2e.sh` in the hosted two-mod export (A-N, D2-D3, J, **S2**, R, S, K-L, P-Q, M2, T) | **`PASS` + `EXIT:0`** | `industrialforegoingsouls-e2e/e2e-hosted-7ec3f5b-0.2.8.log` |
+| selftest | `SELFTEST=1` in the same workflow | `FAIL: selftest: the soul tank is 0, expected anything but 0` + `EXIT:1` | `…/e2e-hosted-7ec3f5b-0.2.8-selftest.log` |
+| selftest gui | `SELFTEST=gui` in the same workflow | `EXIT:1` (the workflow's guard would have errored on 0; its exact FAIL line is not in the uploaded artifacts) | job log of run 49911698437 |
+| log gate | `python3 ports/tools/check-e2e-logs.py industrialforegoingsouls-e2e --strict` | `logs=24 ok=24 missing-exit=0 bad-exit=0` | — |
+
+The **0.2.9** rows (the surge's states and shapes; GitHub-hosted, red run 49928873886 on head
+`8c901f4`, green run 49933660836 on head `9e51674`):
+
+| step | command | result | log |
+|---|---|---|---|
+| red (connection rule) | `cargo test` (hosted ladder on the red head) | **62 passed, 4 failed** (`not yet implemented: slice 0.2.9`), `EXIT:101` | `github-actions-probes/industrialforegoingsouls/run-49928873886/unit.log` |
+| tests | `cargo test` (hosted ladder) | **66 passed, 0 failed**, `EXIT:0` | `industrialforegoingsouls/sdk-test.log` |
+| format | `cargo fmt --check` (hosted) | `EXIT:0` | `industrialforegoingsouls/sdk-fmt.log` |
+| lints | `cargo clippy --all-targets -- -D warnings` (hosted) | `EXIT:0`, 0 warnings | `industrialforegoingsouls/sdk-clippy.log` |
+| launcher build | the two-mod bundle -> `native-build` | `Compiling industrialforegoing (1 of 2)`, `Compiling industrialforegoingsouls (2 of 2)`, `native-7ec3f5b-412bdceafe32 built and selected` | `industrialforegoingsouls/native-build-0.2.9.log` |
+| package (hosted) | the workflow's package step | `Built ./target/horizon-mod/industrialforegoingsouls.hmod`, `EXIT:0`; the e2e job's check read 132,521 B, sha256 `340920e3…` | `…/run-49933660836/package-build.log` |
+| check | `cargo horizon-mod check industrialforegoingsouls.hmod` | `industrialforegoingsouls 0.2.9 (native-mod, format native-1/7ec3f5b46c…/e59da90…, for 26.3)`, `CHECK_EXIT:0` | `industrialforegoingsouls/sdk-check.log` |
+| fits (pin) | `… fits … --build 7ec3f5b` | `7ec3f5b  made for`, `FITS_EXIT:0` | `industrialforegoingsouls/sdk-fits.log` |
+| package (delivered) | `tools/build-package.sh`: `cargo +1.99.1 horizon-mod build` x2, the lock stripped from each | `CMP-IDENTICAL`, sha256 `54c203842175d33ae05976cf8dc5e46f47f491fe9a90995fdead8581f515a181`, **129,999 B**, 68 entries, `PACKED-LOCK: 0` | — |
+| package gate | `python3 ports/tools/verify-sdk-package.py industrialforegoingsouls` | **1/1** (66 tests; runtime byte-identical; every packed file is the tree's; R9 clean; no packed `Cargo.lock`) | — |
+| in-game | `tools/e2e.sh` in the hosted two-mod export (A–N, D2–D3, J, S2, R, S, K–L, P–Q, M2, T, **U**) | **`PASS` + `EXIT:0`** | `industrialforegoingsouls-e2e/e2e-hosted-7ec3f5b-0.2.9.log` |
+| selftest | `SELFTEST=1` in the same workflow | `FAIL: selftest: the soul tank is 0, expected anything but 0` + `EXIT:1` | `…-0.2.9-selftest.log` |
+| selftest surge | `SELFTEST=surge` in the same workflow | `FAIL: selftest: the surge's wait is 120, expected 0 after the state writes` + `EXIT:1` | `…-0.2.9-selftest-surge.log` |
+| log gate | `python3 ports/tools/check-e2e-logs.py industrialforegoingsouls-e2e --strict` | `logs=27 ok=27 missing-exit=0 bad-exit=0` | — |
+
+The **0.2.10** rows (the pipe's client particles; GitHub-hosted, red run 49940997095, green run
+49994754439 on head `4644b3d`):
+
+| step | command | result | log |
+|---|---|---|---|
+| red (the particle rules) | `cargo test` (hosted ladder on the red head) | **66 passed, 8 failed** (`not yet implemented`), 8 new tests | `github-actions-probes/industrialforegoingsouls/run-49940997095/unit.log` |
+| tests | `cargo test` (hosted ladder) | **74 passed, 0 failed**, `EXIT:0` | `industrialforegoingsouls/sdk-test.log` |
+| format | `cargo fmt --check` (hosted) | `EXIT:0` | `industrialforegoingsouls/sdk-fmt.log` |
+| lints | `cargo clippy --all-targets -- -D warnings` (hosted) | `EXIT:0`, 0 warnings | `industrialforegoingsouls/sdk-clippy.log` |
+| launcher build | the two-mod bundle -> `native-build` | `Compiling industrialforegoing (1 of 2)`, `Compiling industrialforegoingsouls (2 of 2)`, `native-7ec3f5b-adee0a9465ba built and selected`, `EXIT:0` | `…/run-49994754439/native-build.log` |
+| package (hosted) | the workflow's package step | `Built ./target/horizon-mod/industrialforegoingsouls.hmod`, `EXIT:0` | `…/run-49994754439/package-build.log` |
+| check | `cargo horizon-mod check` (in the e2e job) | `CHECK_EXIT:0` | `…/run-49994754439/e2e-human.log` |
+| fits (pin) | `… fits … --build 7ec3f5b` | `FITS_EXIT:0` | `…/run-49994754439/e2e-human.log` |
+| package (delivered) | `tools/build-package.sh`: `cargo +1.99.1 horizon-mod build` x2, the lock stripped from each | `CMP-IDENTICAL`, sha256 `e02cc6e5ace172305dfbe99538fcfbed5c49a9d2a4ab8513dd060a01b896661f`, **134,430 B**, 68 entries, `PACKED-LOCK: 0` | — |
+| package gate | `python3 ports/tools/verify-sdk-package.py industrialforegoingsouls` | **1/1** (74 tests; runtime byte-identical; every packed file the tree's; R9 clean; no packed `Cargo.lock`) | — |
+| in-game | `tools/e2e.sh` in the hosted two-mod export (A–N, D2–D3, J, S2, R, S, K–L, P–Q, M2, T, U, **V**) | **`PASS` + `EXIT:0`** | `industrialforegoingsouls-e2e/e2e-hosted-7ec3f5b-0.2.10.log` |
+| selftest | `SELFTEST=1` in the same workflow | `FAIL: selftest: the soul tank is 0, expected anything but 0` + `EXIT:1` | `…-0.2.10-selftest.log` |
+| selftest particles | `SELFTEST=particles` in the same workflow | `FAIL: selftest: the pipe spawned 74 particles at chance 1.0, expected 0` + `EXIT:1` | `…-0.2.10-selftest-particles.log` |
+| log gate | `python3 ports/tools/check-e2e-logs.py industrialforegoingsouls-e2e --strict` | `logs=30 ok=30 missing-exit=0 bad-exit=0` | — |
+
+The **0.2.11** rows (the comparator output; GitHub-hosted: the pin probes are runs 50007512520 and
+50013421164, the red is 50013421164, the green 50014724234 on head `20e90ed`):
+
+| step | command | result | log |
+|---|---|---|---|
+| probe (hook lookup) | the branch's ladder with a temporary `src/probe_blocked.rs`, route 1 | `error[E0599]: no method named block_entity_at found for reference &dyn LevelHost`, `EXIT:101` | `github-actions-probes/industrialforegoingsouls/run-50007512520/unit.log` |
+| probe (handle) | route 2 alone, the probe's other error gone (privacy runs after typeck) | `error[E0451]: fields level, position and generation of struct BlockEntityRef are private`, `EXIT:101` | `…/run-50013421164/unit-probe.log` |
+| red (mirror rules) | `cargo test`, the five `AnalogMirror` tests at `todo!()` | **74 passed, 5 failed** (`not yet implemented: slice 0.2.11: the comparator mirror`), `EXIT:101` | `…/run-50013421164/unit.log` |
+| tests | `cargo test` (hosted ladder) | **79 passed, 0 failed**, `EXIT:0` | `industrialforegoingsouls/sdk-test.log` |
+| format | `cargo fmt --check` (hosted) | `EXIT:0` | `industrialforegoingsouls/sdk-fmt.log` |
+| lints | `cargo clippy --all-targets -- -D warnings` (hosted) | `EXIT:0`, 0 warnings | `industrialforegoingsouls/sdk-clippy.log` |
+| launcher build | the two-mod bundle -> `native-build` | `Compiling industrialforegoing (1 of 2)`, `Compiling industrialforegoingsouls (2 of 2)`, `native-7ec3f5b-f95e71ea81b2 built and selected`, `EXIT:0` | `…/run-50014724234/native-build.log` |
+| package (hosted) | the workflow's package step | `EXIT:0` | `…/run-50014724234/package-build.log` |
+| check | `cargo horizon-mod check` (in the e2e job) | `CHECK_EXIT:0` | `…/run-50014724234/verdict.txt` |
+| fits (pin) | `… fits … --build 7ec3f5b` | `FITS_EXIT:0` | `…/run-50014724234/verdict.txt` |
+| package (delivered) | `tools/build-package.sh`: `cargo +1.99.1 horizon-mod build` x2, the lock stripped from each | `CMP-IDENTICAL`, sha256 `6178010e…7349`, **137,002 B**, 68 entries, `PACKED-LOCK: 0` | — |
+| package gate | `python3 ports/tools/verify-sdk-package.py industrialforegoingsouls` | **1/1** (79 tests; runtime byte-identical; every packed file the tree's; R9 clean; no packed `Cargo.lock`) | — |
+| in-game | `tools/e2e.sh` in the hosted two-mod export (A–N, D2–D3, J, S2, R, S, K–L, P–Q, M2, T, U, V, **W**) | **`PASS` + `EXIT:0`** | `industrialforegoingsouls-e2e/e2e-hosted-7ec3f5b-0.2.11.log` |
+| selftest | `SELFTEST=1` in the same workflow | `FAIL: selftest: the soul tank is 0, expected anything but 0` + `EXIT:1` | `…-0.2.11-selftest.log` |
+| selftest comparator | `SELFTEST=comparator` in the same workflow | `FAIL: selftest: the wire at 675 souls reads power 7, expected 0` + `EXIT:1` | `…-0.2.11-selftest-comparator.log` |
+| log gate | `python3 ports/tools/check-e2e-logs.py industrialforegoingsouls-e2e --strict` | logs=33 ok=33 missing-exit=0 bad-exit=0 | — |
+
 ## 9. Files
 
 ```
 Cargo.toml, horizon-mod.toml, LICENSE, README.md, .gitignore
-industrialforegoingsouls.hmod     delivered package (121,876 B, sha256 45b62107…e439)
+industrialforegoingsouls.hmod     delivered package (137,002 B, sha256 6178010e…7349)
 SLICE-PLAN-0.2.1.md               the first slice's plan (families, assertions, TDD order)
 SLICE-PLAN-0.2.2.md               the carrying slice's plan
 SLICE-PLAN-0.2.3.md               the waterlogging slice's plan (the pin's measurements, TDD order)
@@ -1292,7 +1828,7 @@ SLICE-PLAN-0.2.6.md               the pipe-join slice's plan (upstream's connect
 REVIEW-FIXES-0.2.2.md             the reviewer's four findings and how each is answered
 src/lib.rs                        the one impl Hooks + the three Parts + the menu, the screen and the break stash
 src/config.rs                     config/industrialforegoingsouls/config.json: the value in force, read once
-src/runtime.rs                    the pure economy, its Settings, the network cache, the waterlogging and the menu rules, 60 tests
+src/runtime.rs                    the pure economy, its Settings, the network cache, the waterlogging, the menu rules and the surge's connection mapping, 66 tests
 assets/industrialforegoingsouls/  blockstates, models, item definitions, block textures, lang
 data/industrialforegoingsouls/    block declarations, the menu type, creative tab, loot, recipes, tags, advancements
 data/c/…, data/minecraft/tags/…   this port's declarations of the convention tags it needs
@@ -1304,5 +1840,34 @@ tools/e2e.sh                      the in-game scenario (A–R, D2–D3 the augme
 tools/build-package.sh            the delivered package, built twice and compared, the SDK lock stripped
 tools/parse_laser.py              the parent machine's `/industrialforegoing info` parser (its own, copied)
 tools/e2e-two-mod.sh              builds the two-mod game (this port + its parent) and runs it
+tools/parse_gui.py                a screenshot's drawn pixels, counted by colour (stdlib PNG reader)
+SLICE-PLAN-0.2.8.md               the screen-drawing slice's plan (the pin's draw surface, the pixel assertion, TDD order)
+SLICE-PLAN-0.2.9.md               the surge-states slice's plan (the pin's set_block_property, the jars properties and shapes, TDD order)
+SLICE-PLAN-0.2.10.md              the client-particles slice's plan (the jar's animateTick, the pin's hook, the in-game readout, TDD order)
+SLICE-PLAN-0.2.11.md              the comparator slice's plan (the pin's mirror route, the precedent, TDD order)
 notes.md, FINDINGS.md, VALIDATION.md
 ```
+
+## Next slice
+
+**Family:** the surge's two acceleration branches - the next blocked family, from the §7 gap lines:
+
+> `blocked(no-tick-another-block-entity)` - the surge's headline use (accelerating a machine) has no
+> helper; `block_entity_tick` ticks only its own entity, and `LevelRef::block_tick` runs the block's
+> `BlockState.tick`, not a block entity's ticker
+> `blocked(no-entity-tick)` - `LivingEntity.tick()` x4 has no route; no handle ticks an entity and
+> `LevelRef` has no tick-entity
+
+**Why it fits the machines tier:** the two `acceleration_tick`/`entities_acceleration_tick` config keys
+are already accepted and unused for exactly these branches (§1.6), and the surge's own tick already
+runs - only the call that advances another object is missing. This slice's lesson applies: re-gate
+them against the pin *and* against a working precedent (the comparator probe said blocked too, and a
+sibling port's mirror showed the route) before calling them blocked: probe `ServerHost` for a
+ticker call, `LevelRef` for an entity tick, and grep the other ports for a precedent that already
+runs one.
+
+**What would prove it in game once a route exists:** a furnace in front of a surge: its cook
+`progress` advances by the surge's four ticks while an identical furnace outside the surge's facing
+does not (the differential), and a `NoAI` mob's `tick_count` grows four times as fast while the
+surge's `wait` falls; `SELFTEST=acceleration` asserts the control furnace's progress instead and
+must fail.

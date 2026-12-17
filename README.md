@@ -10,14 +10,23 @@ The mod is one soul economy in three blocks:
   1,350-soul tank. An `industrialforegoing:efficiency_addon_*` seats in its augment slot and rescales
   the bar to `floor(20 × efficiency)` after an operation (the tier 2 addon makes it 16 ticks); a
   speed addon is refused. Its **menu** (a plain right-click) shows the catalyst slot, the two augment
-  slots and the tank and the bar, as upstream's screen does.
+  slots, and the tank and the bar drawn as a bar and an arrow, as upstream's screen does. A
+  **comparator** beside it reads the tank (`souls × 15 / capacity`, upstream's
+  `getAnalogOutputSignal`): the strength is mirrored by its tick and the block part answers it,
+  because the pin's `analog_output` hook cannot resolve a block entity.
 - **Soul Pipe** — carries souls: 4 a block of capacity, 4 a tick pulled out of an adjacent soul
   handler and pushed into one that accepts. Its shape joins what it serves — a pipe or a surge
   beside it, the laser base as the soul handler — and draws an arm on each joined side, as
-  upstream's `connectsTo` does; a plain block joins nothing.
+  upstream's `connectsTo` does; a plain block joins nothing. Its client animation drifts sculk
+  souls along every axis it joins at both ends, at the chance `SOUL_PIPES_PARTICLES` sets
+  (0.1 by default, `0..=1`).
 - **Soul Surge** — spends one soul on 300 accelerated ticks and random-ticks the block it is mounted
   on four times at a 3% chance a tick (a crop grows, where `random_tick_speed 0` means nothing else
-  does), and stops while it is powered.
+  does), and stops while it is powered. Its own block states are carried: `enabled` follows the
+  redstone signal and `top`/`up`/`down`/`east`/`west` follow the pipes or surges beside it, drawn by
+  the jar's multipart models (an `off` model and connection arms), with the jar's hand-built shapes.
+  They are written by its tick through `ServerHost::set_block_property`, which keeps the block
+  entity (its bought ticks survive a state write).
 
 ## Install
 
@@ -64,9 +73,10 @@ soul's ticks, the surge's acceleration ticks and chance, and a pipe's share of a
 is read once when the game loads it and again when it changes on disk — never from a tick — and a
 value outside the jar's own range is clamped (`soul_storage`/`max_progress`/`soul_time`/
 `souls_per_operation` at least 1, the two chances between 0 and 1). A damaged or partial file keeps
-the defaults for the keys it does not name; it cannot crash the game. `acceleration_tick`,
-`entities_acceleration_tick` and `pipes_particles` are accepted and kept for the two acceleration
-branches and the client half this port does not ship (below).
+the defaults for the keys it does not name; it cannot crash the game. `acceleration_tick` and
+`entities_acceleration_tick` are accepted and kept for the two acceleration branches this port
+cannot express (below); `pipes_particles` is the chance of the pipe's client animation, which this
+port ships.
 
 The package also carries the mod's one `industrialforegoing:laser_drill_ore` recipe — an echo shard
 from the deep dark — so the parent's ore laser base can mine it.
@@ -78,21 +88,18 @@ pin reverts a water bucket written into the held slot from a click — `notes.md
 
 ## What this port does not do
 
-- The comparator output (the formula is implemented and unit-tested; the `analog_output` hook cannot
-  read a block entity at this pin).
 - The surge's machine-accelerating and entity-accelerating branches (no helper ticks another block
   entity, or an entity).
 - The Sculk Soul Tank screen addon (the parent GUI it draws on is not ported).
 - A **texture** for the machine's screen: the parent's Titanium screen (and its GUI texture) is not
-  this package's and the jar carries none, so the tank and the bar print over the engine's plain
-  panel; the screen's labels are literal English. A broken machine carries its contents on its item
+  this package's and the jar carries none, so the tank bar, the progress arrow and the labels draw
+  over the engine's plain panel. A broken machine carries its contents on its item
   (souls, the bar, the lens, the addon), and placing it back restores them; a second lens swaps with
   the seated one, which comes back to the player.
 - The waterloggable **interface** itself: a flowing fluid beside the pipe does not fill it and a
   dispenser does not either (a content block's interfaces are its template's), and the port does not
   invent a placement-into-water override the findings do not record. The state, the water the engine
   reports for it and the player's bucket are ported.
-- The surge's `enabled`/connection block states (the redstone rule is read in the tick instead).
 
 `notes.md` records every deviation with its reason, the coverage table, and the in-game evidence;
 `FINDINGS.md` is the upstream behaviour; `VALIDATION.md` is the ladder that was run.
@@ -100,11 +107,11 @@ pin reverts a water bucket written into the held slot from a click — `notes.md
 ## Building and testing
 
 ```
-cargo test                                                  # the pure runtime and its rules, 60 tests
+cargo test                                                  # the pure runtime and its rules, 79 tests
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
 rm -f Cargo.lock && cargo horizon-mod build                 # -> industrialforegoingsouls.hmod
 cargo horizon-mod check industrialforegoingsouls.hmod
-cargo horizon-mod fits industrialforegoingsouls.hmod --build 0b14f8a
+cargo horizon-mod fits industrialforegoingsouls.hmod --build 7ec3f5b
 python3 tools/assemble_content.py --check                    # assets/ and data/ match the jar carry
 tools/e2e-two-mod.sh run                                     # builds this port + its parent, runs tools/e2e.sh
 ```
